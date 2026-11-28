@@ -346,13 +346,13 @@ const MEAL_PLAN = {
 };
 
 const WO_PLAN = {
-  sunday:    {type:'mobility', label:'walk + corrective',             color:'var(--blue)',  note:'08:00 BAT block · japanese walk as a walking call · light day before fast'},
-  monday:    {type:'foot',     label:'foot + mobility',               color:'var(--purple)', note:'fast day — 08:00 BAT block, foot boards (8 min), scoliosis core. non-taxing'},
-  tuesday:   {type:'strength', session:'A', label:'session A — upper pull & press', color:'var(--green)', note:'08:00 BAT block · break fast 8am · session ~20 min around 10:00 (1–2h after breaking fast)'},
-  wednesday: {type:'mobility', label:'corrective mobility',           color:'var(--blue)',  note:'08:00 BAT block · foot boards (8 min) · japanese walk as a walking call'},
-  thursday:  {type:'strength', session:'B', label:'session B — asymmetric pull',    color:'var(--green)', note:'straight after the 08:00 BAT block · ~20 min · dumbbells + cable'},
-  friday:    {type:'foot',     label:'foot + mobility',               color:'var(--purple)', note:'08:00 BAT block · foot boards (8 min) · scoliosis core'},
-  saturday:  {type:'strength', session:'C', label:'session C — legs & corrective',  color:'var(--green)', note:'straight after the 08:00 BAT block · ~20 min · dumbbells'}
+  sunday:    {type:'mobility', walk:true, label:'cardio · japanese walk',      color:'var(--blue)',  note:'08:00 BAT block · walk 40 min at 12:30 · light day before the fast'},
+  monday:    {type:'foot',     label:'foot + mobility',               color:'var(--purple)', note:'fast day — 08:00 BAT block, foot boards, scoliosis core (~27 min). non-taxing'},
+  tuesday:   {type:'strength', session:'A', label:'session A — upper pull & press', color:'var(--green)', note:'08:00 BAT block · break fast 8am · session ~20–25 min around 10:00 (1–2h after breaking fast)'},
+  wednesday: {type:'mobility', walk:true, label:'cardio · japanese walk',      color:'var(--blue)',  note:'08:00 BAT block · walk 40 min at 12:30'},
+  thursday:  {type:'strength', session:'B', label:'session B — asymmetric pull',    color:'var(--green)', note:'straight after the 08:00 BAT block · ~20–25 min · dumbbells + cable'},
+  friday:    {type:'mobility', walk:true, label:'cardio · japanese walk',      color:'var(--blue)',  note:'08:00 BAT block · walk 40 min at 12:30'},
+  saturday:  {type:'strength', session:'C', label:'session C — legs & corrective',  color:'var(--green)', note:'straight after the 08:00 BAT block · ~20–25 min · dumbbells'}
 };
 
 const WORKOUTS = {
@@ -574,9 +574,7 @@ const WORKOUTS_TRAVEL = {
 const FOOT_DAY_TYPE = {
   monday:    {type:'stability-heel',     label:'stability · heel',        activation:false},
   tuesday:   {type:'plank',              label:'arch · plank work',       activation:true},
-  wednesday: {type:'stability-forefoot', label:'stability · forefoot',    activation:false},
   thursday:  {type:'calf',               label:'calf · toe flexors',      activation:true},
-  friday:    {type:'plank',              label:'arch · plank work',       activation:false},
   saturday:  {type:'plank',              label:'arch · plank work',       activation:true}
 };
 
@@ -1157,6 +1155,17 @@ function renderWorkout() {
     scolBlock.forEach(m => { h += renderScoliosisCorrItem(m); });
     h += `<button class="log-corr-btn" onclick="logCorrSession('foot')">log this session</button>`;
   } else if (wo.type === 'mobility') {
+    if (wo.walk && !travelMode) {
+      hdr = `<div class="wo-header" style="background:var(--blue);margin-top:6px"><div class="wo-session-label">${dayLabel}</div><div class="wo-session-name">${wo.label}</div><div class="wo-session-note">${wo.note}</div></div>`;
+      const rows = [
+        ['warm-up', '5 min', 'easy walk. after day 28 this is your 3–4 BAT drills instead — no separate BAT block on walk days.'],
+        ['japanese walk', '5 × (3 min fast / 3 min slow) · 30 min', 'fast = talking is hard, RPE 6–7. slow = easy stroll. left big toe and heel stay loaded. good as a walking call during the slow minutes.'],
+        ['cool-down', '5 min', 'easy walk, nasal breathing.']
+      ];
+      h += `<div class="sec">cardio · 40 min total</div>`;
+      rows.forEach(r => { h += `<div class="corr-item"><div class="corr-header"><span class="corr-name">${r[0]}</span><span class="corr-dur">${r[1]}</span></div><div class="corr-note">${r[2]}</div></div>`; });
+      h += `<button class="log-corr-btn" onclick="logCorrSession('mobility')">log this walk</button>`;
+    } else {
     const scolBlock = travelMode ? SCOLIOSIS_BLOCK_SHORT_TRAVEL : SCOLIOSIS_BLOCK_SHORT;
     hdr = `<div class="wo-header" style="background:var(--blue);margin-top:6px"><div class="wo-session-label">${dayLabel}</div><div class="wo-session-name">${wo.label}</div><div class="wo-session-note">${wo.note}</div></div>`;
     h += renderFootBlock(selWoDay);
@@ -1166,6 +1175,7 @@ function renderWorkout() {
     h += `<div class="sec">scoliosis core — 4 min</div>`;
     scolBlock.forEach(m => { h += renderScoliosisCorrItem(m); });
     h += `<button class="log-corr-btn" onclick="logCorrSession('mobility')">log this session</button>`;
+    }
   } else {
     h = `<div class="rest-card"><div style="font-size:36px;margin-bottom:12px">${wo.type==='rest'?'&#9790;':'&#11835;'}</div><div class="rest-title">${wo.label}</div><div class="rest-note">${wo.note}</div></div>`;
   }
