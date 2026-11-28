@@ -20,6 +20,19 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 .nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: var(--nav); background: var(--surface); border-top: 1px solid var(--border); display: flex; z-index: 100; }
 .nav-tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; background: none; border: none; color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: 0.4px; transition: color 0.15s; }
 .nav-tab.active { color: var(--green); }
+@media (min-width: 700px) {
+  body, .hdr, .nav { max-width: min(1040px, 96vw); }
+  .ex-card, .corr-item, .warmup-item { font-size: 15px; }
+  .ex-card .ex-name, .corr-name, .warmup-name { font-size: 16px; }
+  .ex-tip, .corr-note, .ex-side, .warmup-note { font-size: 14px; line-height: 1.6; }
+  svg.ex-fig { max-width: 480px !important; }
+  div[onclick^="setLadder"] svg.ex-fig { max-width: 360px !important; }
+}
+@media (min-width: 1000px) {
+  #wo-content { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; align-items: start; }
+  #wo-content > .sec, #wo-content > .log-corr-btn, #wo-content > .btn, #wo-content > div:first-child { grid-column: 1 / -1; }
+}
+
 .nav-tab svg { width: 22px; height: 22px; }
 .main { padding-top: var(--hdr); padding-bottom: calc(var(--nav) + 8px); }
 .view { display: none; padding: 18px 16px; }
@@ -1093,7 +1106,7 @@ function renderFootBlock(day) {
   // Activation mode: strength days — 1 drill × 2 sets, no phase selector
   if (activation) {
     let h = `<div class="sec">foot activation <span style="font-weight:500;color:var(--purple);text-transform:none;letter-spacing:0;font-size:11px">— 1 drill · switch the arch on</span></div>`;
-    h += `<div class="corr-item" style="border-color:#ddd6fe;background:#faf5ff"><div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#7c3aed;margin-bottom:5px">purpose</div><div style="font-size:11px;color:#6d28d9;line-height:1.5">one drill, 2 sets — wakes the left arch before loading. full foot sessions happen on Mon/Fri.</div></div>`;
+    h += `<div class="corr-item" style="border-color:#ddd6fe;background:#faf5ff"><div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#7c3aed;margin-bottom:5px">purpose</div><div style="font-size:11px;color:#6d28d9;line-height:1.5">one drill, 2 sets — wakes the left arch before loading. the full foot-board session is on Monday.</div></div>`;
     if (type === 'plank') {
       const d = phase.drills[0];
       h += `<div class="corr-item"><div class="corr-header"><span class="corr-name">${d.name}</span><span class="corr-dur">2 × ${d.dur} · rest ${d.rest}</span></div>${fig(d.name)}<div class="corr-note">${d.note}</div>${renderDrillTrack(d)}</div>`;
