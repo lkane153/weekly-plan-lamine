@@ -489,27 +489,59 @@
     return h;
   }
   function foodOf(d) { var dd = day(d); if (!dd.food || (!dd.food.c && !isSaved(dd.food))) { dd.food = blankFood(); var lf = S.lastFast || (S.answers && S.answers.fast); if (lf) { dd.food.fast = lf; if (lf === 'other') dd.food.fastOther = S.lastFastOther || (S.answers && S.answers.fastOther) || ''; } } return dd.food; }
+  // ---------- plan vs actual ----------
+  function planOfDay(f) { return f && f.plan && f.plan.c ? f.plan : null; }
+  function planAsFood(f) { var p = planOfDay(f); return p ? { c: p.c, bad: p.bad || {}, mv: f.mv, o3: f.o3, lg: f.lg } : null; }
+  function rowName(k) { if (CATROWS.indexOf(k) >= 0) return t('cat_' + k)[0]; var m = myFoods().filter(function (x) { return x.id === k; })[0]; return m ? m.n : null; }
+  function planDiffs(f) {
+    var p = planOfDay(f); if (!p) return [];
+    var keys = {}; Object.keys(p.c || {}).concat(Object.keys(f.c || {})).forEach(function (k) { keys[k] = 1; });
+    var out = Object.keys(keys).filter(function (k) { return ((p.c || {})[k] || 0) !== ((f.c || {})[k] || 0) && rowName(k); })
+      .map(function (k) { return { k: k, n: rowName(k), pl: (p.c || {})[k] || 0, had: (f.c || {})[k] || 0 }; });
+    LIMITS.forEach(function (k) { var a0 = !!(p.bad || {})[k], b0 = !!(f.bad || {})[k]; if (a0 !== b0) out.push({ k: k, n: t(k === 'sug' ? 'bad_sugar' : 'bad_' + k), pl: a0 ? 1 : 0, had: b0 ? 1 : 0, lim: 1 }); });
+    return out.sort(function (x, y) { return Math.abs(y.had - y.pl) - Math.abs(x.had - x.pl); });
+  }
+  function onPlan(f) { return !!planOfDay(f) && planDiffs(f).every(function (d) { return d.lim ? d.had <= d.pl : Math.abs(d.had - d.pl) <= 1; }); }
+  function viewDeviation(f) {
+    var p = planAsFood(f); if (!p) return '';
+    var ds = planDiffs(f), A0 = sumCats(f), P0 = sumCats(p), sp = foodScore(p);
+    if (!ds.length) return '<div class="savedline">' + esc(t('pvOnPlan')) + '</div>';
+    var sg = function (v) { v = Math.round(v); return (v > 0 ? '+' : '') + v; };
+    return '<div class="todo small"><div class="lab accent">' + esc(t('pvTitle')) + '</div>' +
+      ds.map(function (d) { return '<div class="trow"><span>' + esc(d.n) + '</span><span class="strong">' + esc(d.lim ? (d.had ? t('pvHadLim') : t('pvSkipLim')) : t('pvRow', { p: d.pl, h: d.had })) + '</span></div>'; }).join('') +
+      '<div class="trow"><span>' + esc(t('pvProt')) + '</span><span class="strong">' + sg(A0.p - P0.p) + ' g</span></div>' +
+      '<div class="trow"><span>' + esc(t('pvEnergy')) + '</span><span class="strong">' + sg(A0.k - P0.k) + ' kcal</span></div>' +
+      '<div class="trow"><span>' + esc(t('foodScore')) + '</span><span class="strong">' + esc(t('pvScore', { p: sp, a: f.score != null ? f.score : foodScore(f) })) + '</span></div></div>';
+  }
   function viewFoodCheck() {
     var y = addDays(today(), -1), ys = peekDay(y) && peekDay(y).food, h = '', TG = targets();
     var morning = new Date().getHours() < 15;
-    if (!isSaved(ys) && (morning || (ys && ys.c && Object.keys(ys.c).length))) {
+    if (!isSaved(ys) && planOfDay(ys) && !UI.yEdit) {
+      h += '<section class="card"><div class="row"><h2>' + esc(t('yFoodTitle')) + '</h2></div><p class="strong">' + esc(t('pvAsk')) + '</p>' +
+        '<div class="grid2"><button class="primary" data-a="pvYes">' + esc(t('pvYes')) + '</button><button class="secondary" data-a="pvChange">' + esc(t('pvChange')) + '</button></div></section>';
+    } else if (!isSaved(ys) && (morning || UI.yEdit || (ys && ys.c && Object.keys(ys.c).length))) {
       var fy = foodOf(y);
-      h += '<section class="card"><div class="row"><h2>' + esc(t('yFoodTitle')) + '</h2><button class="link small" data-a="tab" data-to="food">' + esc(t('foodGuideLink')) + '</button></div><p class="small muted">' + esc(t('yFoodIntro')) + '</p>' +
+      h += '<section class="card"><div class="row"><h2>' + esc(t('yFoodTitle')) + '</h2><button class="link small" data-a="tab" data-to="food">' + esc(t('foodGuideLink')) + '</button></div><p class="small muted">' + esc(t(planOfDay(fy) ? 'pvEditIntro' : 'yFoodIntro')) + '</p>' +
         catEditor(fy, 'y') + macroBars(sumCats(fy), TG) + '<button class="primary" data-a="saveDay" data-d="y">' + esc(t('saveYesterday')) + '</button></section>';
     } else if (isSaved(ys)) {
-      h += '<section class="card"><div class="row"><h2>' + esc(t('yFoodTitle')) + '</h2><span class="savedline">' + esc(t('foodSaved', { s: ys.score + ' / 100', p: ys.protein })) + '</span></div>' +
+      h += '<section class="card"><div class="row"><h2>' + esc(t('yFoodTitle')) + '</h2><span class="savedline">' + esc(t('foodSaved', { s: ys.score + ' / 100', p: ys.protein })) + '</span></div>' + viewDeviation(ys) +
         '<button class="link small" data-a="toggleBreak">' + esc(UI.showBreak ? t('hideBreakdown') : t('showBreakdown')) + '</button>' + (UI.showBreak ? viewBreakdown(ys) : '') +
         '<button class="link small" data-a="editDay" data-d="y">' + esc(t('editYesterday')) + '</button></section>';
     }
-    var ft = foodOf(today()), saved = isSaved(ft);
-    h += '<section class="card"><div class="row"><h2>' + esc(t('tFoodTitle')) + '</h2>' + (saved ? '<span class="savedline">' + esc(t('foodSavedShort', { s: ft.score })) + '</span>' : '') + '</div>';
-    if (saved && !UI.editT) return h + '<button class="link small" data-a="editDay" data-d="t">' + esc(t('editYesterday')) + '</button></section>';
+    var ft = foodOf(today()), saved = isSaved(ft), hasPlan = !!planOfDay(ft);
+    h += '<section class="card"><div class="row"><h2>' + esc(t('tFoodTitle')) + '</h2>' + (saved ? '<span class="savedline">' + esc(t('foodSavedShort', { s: ft.score })) + '</span>' : hasPlan ? '<span class="savedline">' + esc(t('pvPlanned')) + '</span>' : '') + '</div>';
+    if (saved && !UI.editT) return h + viewDeviation(ft) + '<button class="link small" data-a="editDay" data-d="t">' + esc(t('editYesterday')) + '</button></section>';
     var miss = isSaved(ys) ? foodParts(ys).filter(function (x) { return x[1] < x[2]; }).slice(0, 2) : [];
-    h += '<p class="small muted">' + esc(t('tFoodIntro')) + '</p>';
-    if (miss.length) h += '<div class="todo small"><div class="lab accent">' + esc(t('planFix')) + '</div>' + miss.map(function (x) { return esc(W.SCORE_PARTS[L()][x[0]][1]); }).join('<br>') + '</div>';
-    return h + catEditor(ft, 't') + macroBars(sumCats(ft), TG, 'plan') + '<button class="secondary" data-a="saveDay" data-d="t">' + esc(t('saveToday')) + '</button></section>';
+    var dev = isSaved(ys) ? planDiffs(ys).slice(0, 2) : [];
+    h += '<p class="small muted">' + esc(t(hasPlan ? 'pvLogIntro' : 'pvPlanIntro')) + '</p>';
+    if (miss.length || dev.length) h += '<div class="todo small"><div class="lab accent">' + esc(t('planFix')) + '</div>' +
+      dev.map(function (d) { return esc(t('pvYest', { n: d.n, v: d.lim ? (d.had ? t('pvHadLim') : t('pvSkipLim')) : t('pvRow', { p: d.pl, h: d.had }) })); }).concat(miss.map(function (x) { return esc(W.SCORE_PARTS[L()][x[0]][1]); })).join('<br>') + '</div>';
+    var empty = !Object.keys(ft.c || {}).some(function (k) { return ft.c[k]; }), src = ys && (planOfDay(ys) || (ys.c && ys));
+    if (empty && !hasPlan && src && Object.keys(src.c || {}).length) h += '<button class="link small" data-a="pvCopy">' + esc(t('pvCopy')) + '</button>';
+    h += catEditor(ft, 't') + macroBars(sumCats(ft), TG, 'plan');
+    return h + (hasPlan ? '<button class="primary" data-a="saveDay" data-d="t">' + esc(t('pvSaveAte')) + '</button><button class="link small" data-a="pvPlan">' + esc(t('pvReplan')) + '</button>'
+      : '<button class="primary" data-a="pvPlan">' + esc(t('pvSavePlan')) + '</button><button class="link small" data-a="saveDay" data-d="t">' + esc(t('saveToday')) + '</button>') + '</section>';
   }
-
   // ---------- burst sheet ----------
   function viewBurstSheet() {
     var s = UI.sheet, e = exL(S.setup.ex[s.i]), last = lastResult(S.setup.ex[s.i], today());
@@ -605,14 +637,14 @@
 
   // ---------- progress ----------
   function weekData(mon) {
-    var b = 0, vig = 0, fs = [], pr = [], mv = 0, lg = 0;
+    var b = 0, vig = 0, fs = [], pr = [], mv = 0, lg = 0, pd = 0, op = 0;
     for (var i = 0; i < 7; i++) {
       var d = S.days[addDays(mon, i)]; if (!d) continue;
       (d.b || []).forEach(function (x) { if (x) { b++; if (x.talk >= 1) vig++; } });
-      if (isSaved(d.food)) { fs.push(d.food.score); pr.push(d.food.protein); if (d.food.mv) mv++; if (d.food.lg) lg++; }
+      if (isSaved(d.food)) { fs.push(d.food.score); pr.push(d.food.protein); if (d.food.mv) mv++; if (d.food.lg) lg++; if (planOfDay(d.food)) { pd++; if (onPlan(d.food)) op++; } }
     }
     var avg = function (a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; };
-    return { b: b, vig: vig, vigPct: b ? Math.round(100 * vig / b) : null, food: avg(fs), prot: avg(pr), mv: mv, lg: lg, any: b || fs.length };
+    return { b: b, vig: vig, vigPct: b ? Math.round(100 * vig / b) : null, food: avg(fs), prot: avg(pr), mv: mv, lg: lg, pd: pd, op: op, any: b || fs.length };
   }
   function nextCheck() {
     if (!S.checks.length) return 0;
@@ -623,7 +655,7 @@
     for (var i = 7; i >= 0; i--) weeks.push(addDays(mon, -7 * i));
     var wd = weeks.map(weekData), labels = weeks.map(function (w) { return fmtDate(w); }), cur = wd[wd.length - 1], last7 = weekData(addDays(today(), -6));
     var h = '<main class="screen"><h1>' + esc(t('progTitle')) + '</h1>';
-    h += '<section class="card dark"><div class="lab mint">' + esc(t('weekAuto')) + '</div><p>' + esc(t('weekSummary', { b: last7.b, v: last7.vig, f: last7.food == null ? '–' : Math.round(last7.food), p: last7.prot == null ? '–' : Math.round(last7.prot), m: last7.mv })) + '</p>' + (planOn() ? (function () { var p7 = { s: 0, b: 0 }; for (var j = 0; j < 7; j++) { var dd = addDays(today(), -j), l = (S.plan || {})[dd], bb = (S.bat || {})[dd]; if (l && l.done) p7.s++; if ((l && l.bat) || (bb && (bb.am || bb.pm))) p7.b++; } return '<p>' + esc(t('planSummary', p7)) + '</p>'; })() : '') + '</section>';
+    h += '<section class="card dark"><div class="lab mint">' + esc(t('weekAuto')) + '</div><p>' + esc(t('weekSummary', { b: last7.b, v: last7.vig, f: last7.food == null ? '–' : Math.round(last7.food), p: last7.prot == null ? '–' : Math.round(last7.prot), m: last7.mv })) + '</p>' + (last7.pd ? '<p>' + esc(t('pvSummary', { o: last7.op, n: last7.pd })) + '</p>' : '') + (planOn() ? (function () { var p7 = { s: 0, b: 0 }; for (var j = 0; j < 7; j++) { var dd = addDays(today(), -j), l = (S.plan || {})[dd], bb = (S.bat || {})[dd]; if (l && l.done) p7.s++; if ((l && l.bat) || (bb && (bb.am || bb.pm))) p7.b++; } return '<p>' + esc(t('planSummary', p7)) + '</p>'; })() : '') + '</section>';
     var due = nextCheck();
     h += due === 0 ? '<button class="cta" data-a="startBC"><span>' + esc(t('bodyDue')) + '</span><span class="mint">' + esc(t('bodyStart')) + ' →</span></button>'
       : '<div class="cta light muted"><span>' + esc(t('bcNextOn', { date: fmtDate(addDays(today(), due)) })) + '</span><span class="small">' + esc(t('bodyDueIn', { d: due })) + '</span></div>';
@@ -1265,9 +1297,13 @@
     },
     mfDel: function (d) { S.myFoods = myFoods().filter(function (x) { return x.id !== d.k; }); UI.mf = null; save(); rerender(); },
     fsup2: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f[d.k] = !f[d.k]; save(); rerender(); },
+    pvPlan: function () { var f = foodOf(today()); f.plan = { c: JSON.parse(JSON.stringify(f.c || {})), bad: JSON.parse(JSON.stringify(f.bad || {})), at: Date.now() }; save(); UI.toast = t('pvPlanSaved'); rerender(); },
+    pvYes: function () { var y = addDays(today(), -1), f = foodOf(y), p = f.plan; f.c = JSON.parse(JSON.stringify(p.c || {})); f.bad = JSON.parse(JSON.stringify(p.bad || {})); A.saveDay({ d: 'y' }); },
+    pvChange: function () { UI.yEdit = true; rerender(); },
+    pvCopy: function () { var ys = peekDay(addDays(today(), -1)).food, src = ys.plan && ys.plan.c ? ys.plan : ys, f = foodOf(today()); f.c = JSON.parse(JSON.stringify(src.c || {})); f.bad = {}; save(); rerender(); },
     saveDay: function (d) {
       var dd = d.d === 'y' ? addDays(today(), -1) : today(), f = foodOf(dd); f.draft = false; f.score = foodScore(f); f.protein = Math.round(sumCats(f).p);
-      UI.showBreak = d.d === 'y'; UI.editT = false; save(); UI.toast = t('foodSavedShort', { s: f.score }); rerender();
+      UI.showBreak = false; UI.editT = false; if (d.d === 'y') UI.yEdit = false; save(); UI.toast = t('foodSavedShort', { s: f.score }); rerender();
     },
     editDay: function (d) { var dd = d.d === 'y' ? addDays(today(), -1) : today(), f = day(dd).food; if (!f || !f.c) day(dd).food = blankFood(); else f.draft = true; if (d.d === 't') UI.editT = true; save(); rerender(); },
     ffast: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.fast = d.v; S.lastFast = d.v; if (d.d === 'y') { var ft = foodOf(today()); if (!isSaved(ft) && !ft.fast) ft.fast = d.v; } save(); rerender(); },
