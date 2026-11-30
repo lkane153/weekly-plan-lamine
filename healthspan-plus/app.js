@@ -593,7 +593,7 @@
     if (planOn()) {
       var pw = weeks.map(planWeekStats);
       h += '<div class="lab">' + esc(t('myPlanProg')) + '</div><section class="card"><div class="row"><span class="strong">' + esc(t('planSessions')) + '</span><span class="accent strong">' + pw[pw.length - 1].s + ' / 7</span></div>' + bars(pw.map(function (x) { return x.s; }), 7, 6, labels) +
-        '<div class="row"><span class="strong">' + esc(t('batDays')) + '</span><span class="accent strong">' + pw[pw.length - 1].b + ' / 7</span></div>' + bars(pw.map(function (x) { return x.b; }), 7, 6, labels) + '</section>' + batProgress();
+        '<div class="row"><span class="strong">' + esc(t('batDays')) + '</span><span class="accent strong">' + pw[pw.length - 1].b + ' / 7</span></div>' + bars(pw.map(function (x) { return x.b; }), 7, 6, labels) + '</section>' + trainingLog(weeks, labels) + batProgress();
     }
     h += '<div class="lab">' + esc(t('effortTitle')) + '</div>';
     var tgt = protTarget();
@@ -897,8 +897,8 @@
     groups.forEach(function (g) {
       for (var i = 1; i <= g[1]; i++) {
         var k = g[0] + i, c = sets[k] || {}, p = lastSet(name, k) || {}, ok = !!c.ok;
-        var cell = function (f, step, ph) { return '<input type="number" inputmode="decimal" step="' + step + '" value="' + (c[f] == null ? '' : esc(c[f])) + '" placeholder="' + (p[f] != null ? esc(dec(p[f])) : ph || '–') + '" data-in="setcell" data-ex="' + esc(name) + '" data-k="' + k + '" data-f="' + f + '" aria-label="' + esc(k + ' ' + f) + '">'; };
-        var dat = ' data-ex="' + esc(name) + '" data-k="' + k + '" data-rest="' + (o.rest || 0) + '" data-tot="' + tot + '"';
+        var cell = function (f, step, ph) { return '<input type="number" inputmode="decimal" step="' + step + '" value="' + (c[f] == null ? '' : esc(c[f])) + '" placeholder="' + (p[f] != null ? esc(dec(p[f])) : ph || '–') + '" data-in="setcell" data-ex="' + esc(name) + '" data-k="' + k + '" data-f="' + f + '" data-u="' + (o.timed ? 's' : o.bw ? 'b' : '') + '" aria-label="' + esc(k + ' ' + f) + '">'; };
+        var dat = ' data-ex="' + esc(name) + '" data-k="' + k + '" data-rest="' + (o.rest || 0) + '" data-tot="' + tot + '" data-u="' + (o.timed ? 's' : o.bw ? 'b' : '') + '"';
         h += '<div class="setrow' + cols + (ok ? ' ok' : '') + '"><span class="strong small">' + esc(g[0] ? (g[0] === 'R' ? t('sideR') : t('sideL')) + ' ' + i : i) + '</span>' + (o.bw ? '' : cell('w', 0.5)) +
           (o.timed ? '<span class="holdc">' + cell('r', 5, String(o.hold)) + '<button class="pill sm" data-a="hold" data-s="' + (c.r || p.r || o.hold) + '"' + dat + ' aria-label="' + esc(t('holdT')) + '">▶</button></span>' : cell('r', 1, o.reps)) +
           '<button class="tick' + (ok ? ' on' : '') + '" aria-pressed="' + ok + '" aria-label="' + esc(t('done')) + '" data-a="setTick"' + dat + '>✓</button></div>';
@@ -977,6 +977,69 @@
       '<section class="card"><div class="strong">' + esc(t('minutes')) + '</div>' + stepper('walkStep', 'min', w.min, '') + '</section>' +
       '<section class="card"><div class="strong">' + esc(t('jwTalkQ')) + '</div>' + [t('talk0'), t('talk1'), t('talk2')].map(function (x, i) { return '<button class="opt wide' + (w.talk === i ? ' on' : '') + '" data-a="walkTalk" data-v="' + i + '">' + esc(x) + '</button>'; }).join('') +
       '<p class="small muted">' + esc(t('jwCredit')) + '</p></section><button class="primary" data-a="saveWalk">' + esc(t('save')) + '</button></div></div>';
+  }
+
+  // ---------- training log (sets, weights, holds, walks, ladders) ----------
+  function allLadders() {
+    var out = [], seen = {};
+    var walk = function (o) { if (!o || typeof o !== 'object') return; if (o.ladder && o.ladder.key && o.ladder.steps && !seen[o.ladder.key]) { seen[o.ladder.key] = 1; out.push(o.ladder); } if (o.key && o.steps && o.goal && !seen[o.key]) { seen[o.key] = 1; out.push(o); } Object.keys(o).forEach(function (k) { if (k !== 'ladder' && typeof o[k] === 'object') walk(o[k]); }); };
+    walk(W.WP); return out;
+  }
+  function exHist(name) {
+    return Object.keys(S.plan || {}).sort().map(function (d) {
+      var e = ((S.plan[d].ex || {})[name]) || null; if (!e || !e.sets) return null;
+      var ks = Object.keys(e.sets).filter(function (k) { var c = e.sets[k]; return c.ok || c.r != null || c.w != null; }).sort();
+      if (!ks.length) return null;
+      var by = {}; ks.forEach(function (k) { var sd = /^[RL]/.test(k) ? k[0] : ''; (by[sd] = by[sd] || []).push(e.sets[k]); });
+      var w = Math.max.apply(null, ks.map(function (k) { return +e.sets[k].w || 0; })), r = Math.max.apply(null, ks.map(function (k) { return +e.sets[k].r || 0; }));
+      return { d: d, by: by, w: w, r: r, u: e.u || '', n: ks.length };
+    }).filter(Boolean);
+  }
+  function histLine(x) {
+    var u = x.u === 's' ? ' s' : '';
+    return Object.keys(x.by).sort().reverse().map(function (sd) {
+      var a = x.by[sd], reps = a.map(function (c) { return c.r == null ? '✓' : dec(c.r) + u; }).join(' / '), w = Math.max.apply(null, a.map(function (c) { return +c.w || 0; }));
+      return (sd ? (sd === 'R' ? t('sideR') : t('sideL')) + ' ' : '') + reps + (w ? ' · ' + dec(w) + ' kg' : '');
+    }).join(' — ');
+  }
+  function exHistCard(name) {
+    var hs = exHist(name); if (!hs.length) return '';
+    var useW = hs.some(function (x) { return x.w > 0; }), key = useW ? 'w' : 'r', u = useW ? ' kg' : hs[hs.length - 1].u === 's' ? ' s' : '';
+    var first = hs[0][key], last = hs[hs.length - 1][key];
+    var h = '<details class="exh"><summary><span class="strong small">' + esc(name) + '</span><span class="small accent strong nowrap">' + (hs.length > 1 && first !== last ? dec(first) + ' → ' : '') + dec(last) + u + '</span></summary>';
+    if (hs.length > 1) h += '<div class="tiny muted">' + esc(t(useW ? 'bestW' : u ? 'bestS' : 'bestR')) + '</div>' + lineChart(hs.slice(-8).map(function (x) { return [fmtDate(x.d), x[key]]; }));
+    h += hs.slice(-6).reverse().map(function (x) { return '<div class="trow small"><span class="muted">' + esc(fmtDate(x.d)) + '</span><span>' + esc(histLine(x)) + '</span></div>'; }).join('');
+    return h + '</details>';
+  }
+  function trainingLog(weeks, labels) {
+    var WK = W.WP.WORKOUTS, sess = Object.keys(WK), cur = UI.histSess || sess[0], strengthNames = {};
+    sess.forEach(function (k) { WK[k].exercises.forEach(function (e) { strengthNames[e.name] = 1; }); });
+    var h = '<div class="lab">' + esc(t('trainLog')) + '</div><section class="card"><div class="row"><span class="strong">' + esc(t('strengthHist')) + '</span></div><div class="chips">' +
+      sess.map(function (k) { return opt(t('sessionTab', { s: k }), k === cur, false, 'histSess', 'data-v="' + k + '"'); }).join('') + '</div>';
+    var body = WK[cur].exercises.map(function (e) { return exHistCard(e.name); }).join('');
+    h += (body || '<p class="small muted">' + esc(t('noSets')) + '</p>') + '</section>';
+    var other = {}; Object.keys(S.plan || {}).forEach(function (d) { Object.keys(S.plan[d].ex || {}).forEach(function (n) { if (!strengthNames[n]) other[n] = 1; }); });
+    var ob = Object.keys(other).sort().map(exHistCard).join('');
+    h += '<section class="card"><div class="strong">' + esc(t('corrHist')) + '</div>' + (ob || '<p class="small muted">' + esc(t('noSets')) + '</p>') + '</section>';
+    var walks = Object.keys(S.plan || {}).sort().filter(function (d) { return S.plan[d].type === 'walk' && S.plan[d].min; });
+    h += '<section class="card"><div class="row"><span class="strong">' + esc(t('walkHist')) + '</span></div>';
+    if (walks.length) {
+      var wm = weeks.map(function (mon) { var m = 0; for (var i = 0; i < 7; i++) { var l = (S.plan || {})[addDays(mon, i)]; if (l && l.type === 'walk') m += +l.min || 0; } return m || null; });
+      h += '<div class="tiny muted">' + esc(t('walkMinWk')) + '</div>' + bars(wm, 120, 120, labels) +
+        walks.slice(-5).reverse().map(function (d) { var l = S.plan[d]; return '<div class="trow small"><span class="muted">' + esc(fmtDate(d)) + '</span><span>' + l.min + ' min' + (l.talk != null ? ' · ' + esc(t(l.talk >= 1 ? 'walkHard' : 'walkEasy')) : '') + '</span></div>'; }).join('');
+    } else h += '<p class="small muted">' + esc(t('noSets')) + '</p>';
+    h += '</section>';
+    var lds = allLadders();
+    if (lds.length) {
+      h += '<section class="card"><div class="strong">' + esc(t('ladderHist')) + '</div>';
+      lds.forEach(function (ld) {
+        var st = ladderStep(ld), lg = (S.ladderLog || {})[ld.key] || [];
+        h += '<div class="trow small"><span>' + esc(ld.goal) + '</span><span class="accent strong nowrap">' + esc(t('ladderAt', { n: st + 1, m: ld.steps.length })) + '</span></div><div class="tiny muted">' + esc(ld.steps[st].name) +
+          (lg.length ? ' · ' + lg.slice(-4).map(function (x) { return fmtDate(x.d) + ' → ' + (x.v + 1); }).join(', ') : '') + '</div>';
+      });
+      h += '</section>';
+    }
+    return h;
   }
   function planWeekStats(mon) {
     var s = 0, b = 0;
@@ -1177,9 +1240,10 @@
       try { navigator.clipboard.writeText(txt).then(function () { UI.toast = t('copied'); rerender(); }); } catch (e) {}
     },
     batDone: function () { plog(today()).bat = true; save(); rerender(); },
-    ladder: function (d) { if (!S.ladders) S.ladders = {}; S.ladders[d.k] = +d.v; save(); rerender(); },
+    ladder: function (d) { if (!S.ladders) S.ladders = {}; S.ladders[d.k] = +d.v; if (!S.ladderLog) S.ladderLog = {}; var lg = S.ladderLog[d.k] = S.ladderLog[d.k] || []; if (lg.length && lg[lg.length - 1].d === today()) lg[lg.length - 1].v = +d.v; else lg.push({ d: today(), v: +d.v }); save(); rerender(); },
+    histSess: function (d) { UI.histSess = d.v; rerender(); },
     setTick: function (d, force) {
-      var l = plog(today()); l.ex = l.ex || {}; var e = l.ex[d.ex] = l.ex[d.ex] || {}; e.sets = e.sets || {}; var c = e.sets[d.k] = e.sets[d.k] || {};
+      var l = plog(today()); l.ex = l.ex || {}; var e = l.ex[d.ex] = l.ex[d.ex] || {}; e.sets = e.sets || {}; var c = e.sets[d.k] = e.sets[d.k] || {}; if (d.u) e.u = d.u;
       c.ok = force ? true : !c.ok;
       if (c.ok) { var p = lastSet(d.ex, d.k) || {}; if (c.w == null && p.w != null) c.w = p.w; if (c.r == null) c.r = p.r != null ? p.r : (force ? +force : null); }
       var nOk = Object.keys(e.sets).filter(function (k) { return e.sets[k].ok; }).length; l.items = l.items || {}; l.items[d.ex] = nOk >= (+d.tot || 1);
@@ -1276,7 +1340,7 @@
     if (e.target.dataset && e.target.dataset.in === 'evetime') { S.setup.eveTime = e.target.value || '21:00'; save(); syncPush(); return; }
     var el = e.target, k = el.dataset && el.dataset.in; if (!k) return;
     if (k === 'num') { var o = { rep: UI.sheet, bcStep: UI.bc, logStep: UI.log, walkStep: UI.walk }[el.dataset.ctx]; if (o) o[el.dataset.k] = el.value === '' ? null : Math.max(0, +el.value); if (e.type === 'change') setTimeout(rerender, 0); return; }
-    if (k === 'setcell') { var l2 = plog(today()); l2.ex = l2.ex || {}; var e2 = l2.ex[el.dataset.ex] = l2.ex[el.dataset.ex] || {}; e2.sets = e2.sets || {}; var c2 = e2.sets[el.dataset.k] = e2.sets[el.dataset.k] || {}; c2[el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
+    if (k === 'setcell') { var l2 = plog(today()); l2.ex = l2.ex || {}; var e2 = l2.ex[el.dataset.ex] = l2.ex[el.dataset.ex] || {}; e2.sets = e2.sets || {}; if (el.dataset.u) e2.u = el.dataset.u; var c2 = e2.sets[el.dataset.k] = e2.sets[el.dataset.k] || {}; c2[el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
     if (k === 'setv') { var l = plog(today()); l.ex = l.ex || {}; l.ex[el.dataset.ex] = l.ex[el.dataset.ex] || {}; l.ex[el.dataset.ex][el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
     if (k === 'km') { if (UI.log) UI.log.num = el.value === '' ? null : Math.max(0, +el.value); return; }
     if (k === 'time') UI.draft.times[+el.dataset.i] = el.value || UI.draft.times[+el.dataset.i];
