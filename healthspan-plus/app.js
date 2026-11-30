@@ -613,7 +613,7 @@
     if (planOn()) {
       var pw = weeks.map(planWeekStats);
       h += '<div class="lab">' + esc(t('myPlanProg')) + '</div><section class="card"><div class="row"><span class="strong">' + esc(t('planSessions')) + '</span><span class="accent strong">' + pw[pw.length - 1].s + ' / 7</span></div>' + bars(pw.map(function (x) { return x.s; }), 7, 6, labels) +
-        '<div class="row"><span class="strong">' + esc(t('batDays')) + '</span><span class="accent strong">' + pw[pw.length - 1].b + ' / 7</span></div>' + bars(pw.map(function (x) { return x.b; }), 7, 6, labels) + '</section>';
+        '<div class="row"><span class="strong">' + esc(t('batDays')) + '</span><span class="accent strong">' + pw[pw.length - 1].b + ' / 7</span></div>' + bars(pw.map(function (x) { return x.b; }), 7, 6, labels) + '</section>' + batProgress();
     }
     h += '<button class="cta light" data-a="go" data-to="heart"><span>' + esc(t('heartTitle')) + '</span><span class="accent">' + esc(S.heart.on ? t('phase', { n: (S.heart.stage || 0) + 1 }) : t('off')) + ' →</span></button>';
     return h + '</main>';
@@ -744,11 +744,114 @@
   function plainOf(k) { return W.WP.PLAIN[k] ? '<p class="small muted">' + W.WP.PLAIN[k] + '</p>' : ''; }
   function ladderStep(ld) { if (!S.ladders) S.ladders = {}; return S.ladders[ld.key] != null ? S.ladders[ld.key] : ld.start; }
   function sessionTitle(wo) { return wo.type === 'strength' ? W.WP.WORKOUTS[wo.session].name : wo.label; }
+  // ---------- BAT course (body alignment training) ----------
+  // Each drill starts on a course day and runs until a later drill is added.
+  var BAT_START = '2026-11-30';
+  function batFig() {
+    var body = function (x) {
+      return '<circle cx="' + x + '" cy="20" r="10" fill="none" stroke="#888780" stroke-width="3"/>' +
+        '<path d="M' + (x - 24) + ' 40 L' + (x + 24) + ' 40 M' + (x - 24) + ' 40 L' + (x - 18) + ' 104 L' + (x + 18) + ' 104 L' + (x + 24) + ' 40 M' + x + ' 30 L' + x + ' 40" fill="none" stroke="#888780" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<path d="M' + (x - 26) + ' 42 L' + (x - 34) + ' 98 M' + (x + 26) + ' 42 L' + (x + 34) + ' 98" fill="none" stroke="#B4B2A9" stroke-width="3" stroke-linecap="round"/>';
+    };
+    var dot = function (x, y, n) { return '<circle cx="' + x + '" cy="' + y + '" r="7" fill="#FBEFE5" stroke="#D85A30" stroke-width="2"/><text x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#A44E12">' + n + '</text>'; };
+    return '<svg viewBox="0 0 340 128" width="100%" style="max-width:420px;display:block;margin:6px auto" role="img" aria-label="hand positions">' +
+      body(90) + dot(80, 52, 1) + dot(100, 52, 1) + dot(68, 72, 2) + dot(112, 72, 2) +
+      body(250) + dot(240, 54, 3) + dot(260, 54, 3) +
+      '<text x="90" y="124" text-anchor="middle" font-size="10" fill="#888780">' + esc(t('batFront')) + '</text><text x="250" y="124" text-anchor="middle" font-size="10" fill="#888780">' + esc(t('batBack')) + '</text></svg>';
+  }
+  var BAT_DRILLS = [
+    { day: 1, id: 'bodybreath', name: { en: 'Body Breathing', fr: 'Respiration corporelle' },
+      why: { en: 'Calms the nervous system, softens the rib cage and reopens the spaces between the ribs.', fr: 'Apaise le système nerveux, assouplit la cage thoracique et rouvre les espaces entre les côtes.' },
+      cue: { en: 'Let the lungs fill first. Don’t pull the air in hard through the nose. Feel where the ribs widen under your hands.', fr: 'Laissez d’abord les poumons se remplir. Ne tirez pas l’air fort par le nez. Sentez où les côtes s’ouvrent sous vos mains.' },
+      pos: [
+        { id: 'chest', sides: 1, en: ['1 · Upper chest', 'A hand on the second rib from the top, left and right.'], fr: ['1 · Haut de la poitrine', 'Une main sur la deuxième côte en partant du haut, à gauche et à droite.'] },
+        { id: 'side', sides: 1, en: ['2 · Under the armpits', 'Hands on the side ribs, both sides.'], fr: ['2 · Sous les aisselles', 'Mains sur les côtes latérales, des deux côtés.'] },
+        { id: 'back', sides: 1, en: ['3 · Upper back', 'Lean lightly against a wall and feel the upper back press into it, both sides.'], fr: ['3 · Haut du dos', 'Appuyez-vous légèrement contre un mur et sentez le haut du dos s’y presser, des deux côtés.'] },
+        { id: 'free', sides: 0, en: ['4 · Free breathing', 'Hands down. Keep the widening everywhere at once.'], fr: ['4 · Respiration libre', 'Mains le long du corps. Gardez l’ouverture partout à la fois.'] }
+      ] }
+  ];
+  function batDay(d) { return Math.max(1, daysBetween(BAT_START, d || today()) + 1); }
+  function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (x.day <= n) cur = x; }); return cur; }
+  function batLog(d) { if (!S.bat) S.bat = {}; if (!S.bat[d]) S.bat[d] = {}; var b = S.bat[d]; if (!b.sides) b.sides = {}; if (plog(d).bat && !b.am) b.am = true; return b; }
+  function batCard() {
+    var td = today(), b = batLog(td), dr = batDrill(td);
+    var slot = function (k, lab) {
+      return '<div class="sess"><div class="grow"><div class="strong small">' + esc(lab) + '</div></div>' +
+        (b[k] ? '<span class="accent strong small">✓ ' + esc(t('done')) + '</span>' : '<button class="link small" data-a="batMark" data-k="' + k + '">' + esc(t('batMark')) + '</button><button class="pill" data-a="batOpen" data-k="' + k + '">▶ ' + esc(t('start')) + '</button>') + '</div>';
+    };
+    return '<section class="card bat"><div class="lab warn">' + esc(t('batDayLab', { n: batDay(td) })) + ' · ' + esc(dr.name[L()]) + '</div><p class="small">' + esc(dr.why[L()]) + '</p>' +
+      slot('am', t('batAm')) + slot('pm', t('batPm')) +
+      (b.q ? '<div class="savedline">✓ ' + esc(t('batCheckSaved')) + '</div><button class="link small" data-a="go" data-to="batcheck">' + esc(t('batCheckEdit')) + '</button>'
+        : '<button class="secondary" data-a="go" data-to="batcheck">' + esc(t('batCheckBtn')) + '</button>') + '</section>';
+  }
+  function viewBat() {
+    var td = today(), b = batLog(td), dr = batDrill(td), bt = UI.bt || { slot: 'am', mins: 10 };
+    var per = Math.round(bt.mins * 60 / dr.pos.length), run = UI.bt && UI.bt.left != null;
+    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<div class="sesshead"><div class="small">' + esc(t('batDayLab', { n: batDay(td) })) + ' · ' + esc(bt.slot === 'pm' ? t('batPm') : t('batAm')) + '</div><h1>' + esc(dr.name[L()]) + '</h1><p class="small">' + esc(dr.why[L()]) + '</p></div>';
+    h += batFig() + '<div class="note small">' + esc(dr.cue[L()]) + '</div>';
+    if (!run) h += '<div class="opts">' + [5, 10].map(function (m) { return opt(m + ' min', bt.mins === m, false, 'batMins', 'data-v="' + m + '"'); }).join('') + '</div>';
+    else h += '<div class="tclock" id="batclock">' + Math.floor(bt.left / 60) + ':' + pad(bt.left % 60) + '</div>';
+    dr.pos.forEach(function (p, i) {
+      var on = run && bt.pos === i, sd = b.sides[p.id];
+      h += '<section class="card ex' + (on ? ' bathere' : '') + '"><div class="row"><span class="strong">' + esc(p[L()][0]) + '</span><span class="small muted nowrap">' + Math.floor(per / 60) + ':' + pad(per % 60) + '</span></div><p class="small">' + esc(p[L()][1]) + '</p>' +
+        (p.sides ? '<div class="small muted">' + esc(t('batWhich')) + '</div><div class="opts">' + [['L', t('batLeft')], ['E', t('batEven')], ['R', t('batRight')]].map(function (x) { return opt(x[1], sd === x[0], false, 'batSide', 'data-k="' + p.id + '" data-v="' + x[0] + '"'); }).join('') + '</div>' : '') + '</section>';
+    });
+    h += run ? '<button class="primary" data-a="batToggle">' + esc(bt.running ? t('pause') : t('resume')) + '</button><button class="secondary" data-a="batFinish">' + esc(t('batFinish')) + '</button>'
+      : '<button class="primary" data-a="batGo">▶ ' + esc(t('start')) + '</button>';
+    return h + '</main>';
+  }
+  var BATQ = [
+    ['q1', 5, { en: ['Did your feet feel stable and evenly supported today, in daily life too?', ['I don’t feel my feet clearly', 'Unstable, shifting or stuck on the edges', 'Some support, but it came and went', 'Mostly grounded and stable', 'Solid, even and supportive']], fr: ['Vos pieds se sont-ils sentis stables et bien en appui aujourd’hui, aussi dans la vie courante ?', ['Je ne sens pas clairement mes pieds', 'Instables, qui bougent ou restent sur les bords', 'Un peu d’appui, mais par moments', 'Plutôt ancrés et stables', 'Solides, réguliers et porteurs']] }],
+    ['q2', 5, { en: ['When you breathe, what does your body feel like?', ['Chest lifts, ribs flare or lower back arches', 'I try to control it but often lose position', 'I can control it when I focus, not consistently', 'Ribs mostly stable, breathing open', 'Natural, full-body expansion, calm']], fr: ['Quand vous respirez, que ressentez-vous ?', ['La poitrine monte, les côtes s’écartent ou le bas du dos se creuse', 'J’essaie de contrôler mais je perds souvent la position', 'Je contrôle si je me concentre, pas toujours', 'Côtes plutôt stables, respiration ouverte', 'Naturelle, expansion de tout le corps, calme']] }],
+    ['q3', 5, { en: ['How did today’s training feel?', ['Very hard effort, still unstable', 'High effort, low control', 'Mixed: some parts easier, some forced', 'Less effort, more control', 'Easier, stable and controlled']], fr: ['Comment s’est passé l’entraînement ?', ['Effort très dur, toujours instable', 'Effort élevé, peu de contrôle', 'Mitigé : certaines parties plus faciles, d’autres forcées', 'Moins d’effort, plus de contrôle', 'Plus facile, stable et contrôlé']] }],
+    ['q4', 10, { en: ['Overall discomfort right now (at rest or on waking), 0–10', null], fr: ['Inconfort général en ce moment (au repos ou au réveil), 0–10', null] }],
+    ['q5', 1, { en: ['Did you complete today’s training as prescribed?', null], fr: ['Avez-vous fait l’entraînement comme prévu ?', null] }],
+    ['q6', 0, { en: ['Small wins or changes you noticed today', null], fr: ['Petites victoires ou changements remarqués aujourd’hui', null] }]
+  ];
+  function viewBatCheck() {
+    var td = today(), b = batLog(td), q = UI.bq || (UI.bq = JSON.parse(JSON.stringify(b.q || {})));
+    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('batCheckTitle', { n: batDay(td) })) + '</h1><p class="small muted">' + esc(t('batCheckIntro')) + '</p>';
+    BATQ.forEach(function (x, i) {
+      var k = x[0], tx = x[2][L()], v = q[k];
+      h += '<section class="card"><div class="strong">Q' + (i + 1) + ' · ' + esc(tx[0]) + '</div>';
+      if (x[1] === 5) h += tx[1].map(function (lab, j) { return '<button class="opt wide' + (v === j + 1 ? ' on' : '') + '" aria-pressed="' + (v === j + 1) + '" data-a="bq" data-k="' + k + '" data-v="' + (j + 1) + '">' + (j + 1) + ' · ' + esc(lab) + '</button>'; }).join('');
+      else if (x[1] === 10) h += '<div class="grid11">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return opt(String(n), v === n, false, 'bq', 'data-k="' + k + '" data-v="' + n + '"'); }).join('') + '</div>';
+      else if (x[1] === 1) h += '<div class="opts">' + opt(t('yes'), v === 1, false, 'bq', 'data-k="' + k + '" data-v="1"') + opt(t('no'), v === 0, false, 'bq', 'data-k="' + k + '" data-v="0"') + '</div>';
+      else h += '<textarea rows="3" data-in="bq6" placeholder="' + esc(t('batWinsPh')) + '">' + esc(q.q6 || '') + '</textarea>';
+      h += '</section>';
+    });
+    if (UI.bqErr) h += '<p class="warn strong small">' + esc(t('qMissing')) + '</p>';
+    return h + '<button class="primary" data-a="batCheckSave">' + esc(t('save')) + '</button><button class="secondary" data-a="batCopy">' + esc(t('batCopy')) + '</button></main>';
+  }
+  function batProgress() {
+    var days = Object.keys(S.bat || {}).sort(), qd = days.filter(function (d) { return S.bat[d].q; });
+    if (!days.length) return '';
+    var h = '<div class="lab">' + esc(t('batProg')) + '</div><section class="card">';
+    [['q1', t('batQ1s'), 5], ['q2', t('batQ2s'), 5], ['q3', t('batQ3s'), 5], ['q4', t('batQ4s'), 0]].forEach(function (r) {
+      var pts = qd.filter(function (d) { return S.bat[d].q[r[0]] != null; }).map(function (d) { return [fmtDate(d), S.bat[d].q[r[0]]]; });
+      h += '<div class="strong small">' + esc(r[1]) + '</div>' + lineChart(pts, r[2] || null);
+    });
+    var dr = BAT_DRILLS[BAT_DRILLS.length - 1];
+    h += '<div class="strong small">' + esc(t('batSidesTitle')) + '</div>';
+    dr.pos.filter(function (p) { return p.sides; }).forEach(function (p) {
+      var c = { L: 0, E: 0, R: 0 }; days.slice(-14).forEach(function (d) { var s = (S.bat[d].sides || {})[p.id]; if (s) c[s]++; });
+      h += '<div class="trow small"><span>' + esc(p[L()][0]) + '</span><span>' + esc(t('batLeft')) + ' ' + c.L + ' · ' + esc(t('batEven')) + ' ' + c.E + ' · ' + esc(t('batRight')) + ' ' + c.R + '</span></div>';
+    });
+    var n = days.reduce(function (s, d) { return s + (S.bat[d].am ? 1 : 0) + (S.bat[d].pm ? 1 : 0); }, 0);
+    return h + '<p class="tiny muted">' + esc(t('batSessionsN', { n: n, d: days.length })) + '</p></section>';
+  }
+  var batTicker = null;
+  function batTick() {
+    var bt = UI.bt; if (!bt || !bt.running) return;
+    bt.left--; var dr = batDrill(today()), per = Math.round(bt.mins * 60 / dr.pos.length), pos = Math.min(dr.pos.length - 1, Math.floor((bt.mins * 60 - bt.left) / per));
+    if (bt.left <= 0) { clearInterval(batTicker); batTicker = null; beep(3); keepAwake(false); A.batFinish(); return; }
+    if (pos !== bt.pos) { bt.pos = pos; beep(2); rerender(); return; }
+    var el = document.getElementById('batclock'); if (el) el.textContent = Math.floor(bt.left / 60) + ':' + pad(bt.left % 60);
+  }
   function planTodayCard() {
     var td = today(), wo = planDay(td), lg = (S.plan || {})[td] || {}, BAT = W.WP.BAT_BLOCK;
     var h = '<div class="row"><h2>' + esc(t('myPlanToday')) + '</h2><span class="muted small">' + esc(wo.label) + '</span></div>';
-    h += '<section class="card bat"><div class="row"><div class="grow"><div class="lab warn">' + esc((S.setup.batTime || '08:00') + ' · ' + t('batTitle')) + '</div><div class="small">' + esc(t('batBody')) + '</div></div>' +
-      (lg.bat ? '<span class="accent strong small">✓ ' + esc(t('done')) + '</span>' : '<button class="pill" data-a="batDone">' + esc(t('done')) + '</button>') + '</div></section>';
+    h += batCard();
     h += '<section class="card"><div class="row"><div class="grow"><div class="strong">' + esc(sessionTitle(wo)) + '</div><div class="small muted">' + esc(wo.note) + '</div></div></div>' +
       (lg.done ? '<div class="savedline">✓ ' + esc(t('sessionLogged')) + (lg.via ? '' : '') + '</div><button class="link small" data-a="go" data-to="session">' + esc(t('openSession')) + '</button>'
         : '<button class="primary" data-a="go" data-to="session">▶ ' + esc(t('openSession')) + '</button>') + '</section>';
@@ -858,7 +961,7 @@
   }
   function planWeekStats(mon) {
     var s = 0, b = 0;
-    for (var i = 0; i < 7; i++) { var l = (S.plan || {})[addDays(mon, i)]; if (l) { if (l.done) s++; if (l.bat) b++; } }
+    for (var i = 0; i < 7; i++) { var dd = addDays(mon, i), l = (S.plan || {})[dd], bb = (S.bat || {})[dd]; if (l && l.done) s++; if ((l && l.bat) || (bb && (bb.am || bb.pm))) b++; }
     return { s: s, b: b };
   }
 
@@ -913,7 +1016,7 @@
       maybeAdvance();
       var v = UI.sub || UI.tab;
       html = v === 'today' ? viewToday() : v === 'food' ? viewFood() : v === 'why' ? viewWhy() : v === 'progress' ? viewProgress() : v === 'me' ? viewSettings() :
-        v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'session' ? viewSession() : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
+        v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'session' ? viewSession() : v === 'bat' ? viewBat() : v === 'batcheck' ? viewBatCheck() : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
       if (!UI.sub || UI.sub === 'heart') html += nav();
       if (UI.btimer) html += viewBurstTimer();
       if (UI.walk) html += viewWalkSheet();
@@ -931,6 +1034,8 @@
   }
   function rerender() { UI.keepScroll = true; render(); }
   function go(to) {
+    if (to !== 'bat' && batTicker) { clearInterval(batTicker); batTicker = null; UI.bt = null; keepAwake(false); }
+    UI.bq = null; UI.bqErr = false;
     if (to !== 'session' && to !== 'block') rtEnd();
     UI.toast = ''; UI.whyFrom = null;
     if (['today', 'food', 'why', 'progress', 'me'].indexOf(to) >= 0) { UI.tab = to; UI.sub = null; }
@@ -1047,6 +1152,27 @@
       var n = (UI.pick.mn || '').trim(), f = listOf(UI.pick.k); if (!n || !(f.items || []).length) return;
       S.meals = (S.meals || []).filter(function (m) { return m.n !== n; }); S.meals.push({ n: n, items: JSON.parse(JSON.stringify(f.items)) }); save(); UI.pick.mn = ''; UI.toast = t('mealSaved'); rerender();
     },
+    batOpen: function (d) { UI.bt = { slot: d.k, mins: S.batMins || 10 }; go('bat'); },
+    batMark: function (d) { var b = batLog(today()); b[d.k] = true; if (d.k === 'am') plog(today()).bat = true; save(); rerender(); },
+    batMins: function (d) { UI.bt.mins = +d.v; S.batMins = +d.v; save(); rerender(); },
+    batGo: function () { var bt = UI.bt; bt.left = bt.mins * 60; bt.pos = 0; bt.running = true; beep(1); keepAwake(true); if (batTicker) clearInterval(batTicker); batTicker = setInterval(batTick, 1000); rerender(); },
+    batToggle: function () { var bt = UI.bt; bt.running = !bt.running; if (bt.running && !batTicker) batTicker = setInterval(batTick, 1000); rerender(); },
+    batFinish: function () {
+      if (batTicker) { clearInterval(batTicker); batTicker = null; } keepAwake(false);
+      var slot = (UI.bt || {}).slot || 'am', b = batLog(today()); b[slot] = true; if (slot === 'am') plog(today()).bat = true; save(); UI.bt = null;
+      if (slot === 'pm' && !b.q) return go('batcheck');
+      UI.toast = t('batSaved'); go('today');
+    },
+    batSide: function (d) { batLog(today()).sides[d.k] = d.v; save(); rerender(); },
+    bq: function (d) { UI.bq[d.k] = +d.v; UI.bqErr = false; rerender(); },
+    batCheckSave: function () {
+      var q = UI.bq || {}; if (['q1', 'q2', 'q3', 'q4', 'q5'].some(function (k) { return q[k] == null; })) { UI.bqErr = true; return rerender(); }
+      batLog(today()).q = q; save(); UI.toast = t('batCheckSaved'); go('today');
+    },
+    batCopy: function () {
+      var q = UI.bq || {}, txt = t('batDayLab', { n: batDay(today()) }) + '\n' + BATQ.map(function (x, i) { var v = q[x[0]], tx = x[2][L()]; return 'Q' + (i + 1) + ': ' + (v == null ? '' : x[1] === 5 ? v + ' — ' + tx[1][v - 1] : x[1] === 1 ? (v ? t('yes') : t('no')) : x[1] === 10 ? v : (q.q6 || '')); }).join('\n');
+      try { navigator.clipboard.writeText(txt).then(function () { UI.toast = t('copied'); rerender(); }); } catch (e) {}
+    },
     batDone: function () { plog(today()).bat = true; save(); rerender(); },
     ladder: function (d) { if (!S.ladders) S.ladders = {}; S.ladders[d.k] = +d.v; save(); rerender(); },
     setTick: function (d, force) {
@@ -1142,6 +1268,7 @@
   }
 
   function onInput(e) {
+    if (e.target.dataset && e.target.dataset.in === 'bq6') { if (UI.bq) UI.bq.q6 = e.target.value; return; }
     if (e.target.dataset && e.target.dataset.in === 'fsearch') { if (UI.pick) UI.pick.q = e.target.value; filterPicker(e.target.value); return; }
     if (e.target.dataset && e.target.dataset.in === 'mealname') { if (UI.pick) UI.pick.mn = e.target.value; return; }
     var el = e.target, k = el.dataset && el.dataset.in; if (!k) return;
