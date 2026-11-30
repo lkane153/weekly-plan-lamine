@@ -277,7 +277,8 @@
       h += '<section class="card burst' + (rec ? ' isdone' : '') + '"><div class="row"><div class="time">' + esc(sp.times[i]) + '</div><div class="grow"><div class="strong">' + esc(e[0]) + '</div><div class="small muted">' + esc(ex(sp.ex[i]).impact === 'low' ? t('lowImpact') : t('highImpact')) + '</div></div>' +
         (rec ? '<span class="accent strong small">✓ ' + esc(t('done')) + (rec.n != null && e[3] ? ' · ' + esc(rec.n + ' ' + e[3]) : '') + '</span><button class="link small" data-a="openBurst" data-i="' + i + '">' + esc(t('edit')) + '</button>'
           : '<button class="pill" data-a="openBurst" data-i="' + i + '">' + esc(t('done')) + '</button>') +
-        '</div><p class="small">' + esc(e[1]) + '</p><button class="link small" data-a="whyCard" data-i="2">' + esc(t('whyWorks')) + '</button></section>';
+        '</div><p class="small">' + esc(e[1]) + '</p>' + (rec ? '' : '<button class="secondary" data-a="startBurst" data-i="' + i + '">▶ ' + esc(t('startBurstBtn')) + '</button>') +
+        '<button class="link small" data-a="whyCard" data-i="2">' + esc(t('whyWorks')) + '</button></section>';
     });
     if (S.heart.on) h += viewHeartToday();
     h += viewFoodCheck();
@@ -350,6 +351,34 @@
       (e[2] ? '<section class="card"><div class="strong">' + esc(e[2]) + '</div>' + stepper('rep', 'n', s.n, '') +
         '<p class="small muted">' + (last != null ? esc(t('lastTime', { v: last + ' ' + e[3] })) + ' ' : '') + esc(t('optionalCount')) + '</p></section>' : '') +
       '<button class="primary" data-a="saveBurst">' + esc(t('saveBack')) + '</button></div></div>';
+  }
+
+  // ---------- 3-minute burst timer ----------
+  function viewBurstTimer() {
+    var b = UI.btimer, e = exL(S.setup.ex[b.i]), m = Math.floor(b.left / 60), s = b.left % 60;
+    var cue = b.left === 0 ? t('btDone') : b.left <= 10 ? t('btLast') : b.left <= 90 ? t('btHalf') : t('btGo');
+    var pct = Math.round(100 * (180 - b.left) / 180);
+    return '<div class="scrim"><div class="sheet timersheet" role="dialog" aria-modal="true" aria-label="' + esc(e[0]) + '">' +
+      '<div class="row"><div><div class="muted small">' + esc(t('burst')) + ' ' + (b.i + 1) + ' / 3</div><h2 class="h2big">' + esc(e[0]) + '</h2></div><button class="round" aria-label="' + esc(t('close')) + '" data-a="btClose">×</button></div>' +
+      '<div class="tclock" role="timer" aria-live="off">' + m + ':' + pad(s) + '</div><div class="meter big"><div style="width:' + pct + '%"></div></div>' +
+      '<p class="center strong" aria-live="polite">' + esc(cue) + '</p><p class="small muted center">' + esc(t('todayVigorous')) + '</p><p class="small">' + esc(e[1]) + '</p>' +
+      (b.left > 0 ? '<button class="primary" data-a="btToggle">' + esc(b.running ? t('pause') : (b.left < 180 ? t('resume') : t('start'))) + '</button>' : '') +
+      '<button class="' + (b.left > 0 ? 'secondary' : 'primary') + '" data-a="btFinish">' + esc(t('btFinishBtn')) + '</button></div></div>';
+  }
+  var wakeLock = null;
+  function keepAwake(on) {
+    try {
+      if (on && navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(function (w) { wakeLock = w; }).catch(function () {});
+      if (!on && wakeLock) { wakeLock.release(); wakeLock = null; }
+    } catch (e) {}
+  }
+  function btTick() {
+    var b = UI.btimer; if (!b) return stopTicker();
+    b.left--;
+    if (b.left === 90) beep(1);
+    if (b.left <= 3 && b.left > 0) beep(1);
+    if (b.left <= 0) { b.left = 0; b.running = false; stopTicker(); keepAwake(false); beep(3); }
+    rerender();
   }
 
   // ---------- food guide ----------
@@ -633,12 +662,13 @@
       html = v === 'today' ? viewToday() : v === 'food' ? viewFood() : v === 'why' ? viewWhy() : v === 'progress' ? viewProgress() : v === 'me' ? viewSettings() :
         v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
       if (!UI.sub || UI.sub === 'heart') html += nav();
+      if (UI.btimer) html += viewBurstTimer();
       if (UI.sheet) html += viewBurstSheet();
       if (UI.log) html += viewLogSheet();
     }
     root.innerHTML = html;
     document.documentElement.lang = L();
-    document.body.classList.toggle('noscroll', !!(UI.sheet || UI.log));
+    document.body.classList.toggle('noscroll', !!(UI.sheet || UI.log || UI.btimer));
     if (scrollKeep != null) window.scrollTo(0, scrollKeep); else window.scrollTo(0, 0);
     UI.keepScroll = false;
   }
@@ -698,6 +728,14 @@
       var i = +d.i, rec = (peekDay(today()) || { b: [] }).b[i], last = lastResult(S.setup.ex[i], today());
       UI.toast = ''; UI.sheet = { i: i, talk: rec ? rec.talk : null, n: rec && rec.n != null ? rec.n : (last != null ? last : 0) }; rerender();
     },
+    startBurst: function (d) { stopTicker(); UI.toast = ''; UI.btimer = { i: +d.i, left: 180, running: false }; rerender(); },
+    btToggle: function () {
+      var b = UI.btimer; if (!b) return;
+      if (b.running) { stopTicker(); b.running = false; keepAwake(false); } else { stopTicker(); b.running = true; beep(1); keepAwake(true); ticker = setInterval(btTick, 1000); }
+      rerender();
+    },
+    btClose: function () { stopTicker(); keepAwake(false); UI.btimer = null; rerender(); },
+    btFinish: function () { var i = UI.btimer.i; stopTicker(); keepAwake(false); UI.btimer = null; A.openBurst({ i: i }); },
     closeSheet: function () { UI.sheet = null; rerender(); },
     talk: function (d) { UI.sheet.talk = +d.v; rerender(); },
     rep: function (d) { UI.sheet.n = Math.max(0, (+UI.sheet.n || 0) + (+d.d)); rerender(); },
