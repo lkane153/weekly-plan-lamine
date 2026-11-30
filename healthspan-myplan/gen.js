@@ -36,10 +36,10 @@
       { id: 'enjoy', type: 'checks', o: [['walk', 'Walking', 'Marche'], ['run', 'Running', 'Course'], ['bike', 'Cycling', 'Vélo'], ['swim', 'Swimming', 'Natation'], ['weights', 'Weights', 'Musculation'], ['yoga', 'Yoga or mobility', 'Yoga ou mobilité']], en: 'Activities you enjoy', fr: 'Activités que vous aimez' }] },
     { id: 'time', en: ['Time', 'The plan is built to fit this, not the other way round.'], fr: ['Temps', 'Le plan s\'adapte à votre emploi du temps, pas l\'inverse.'], f: [
       { id: 'days', type: 'days', req: 1, en: 'Days you can train', fr: 'Jours où vous pouvez vous entraîner' },
-      { id: 'mins', type: 'number', unit: 'min', req: 1, en: 'Most minutes you can give on a training day', fr: 'Minutes maximum par jour d\'entraînement', h: ['Be honest: a plan you finish beats a longer one you skip.', 'Soyez honnête : un plan qu\'on termine vaut mieux qu\'un plan trop long qu\'on saute.'] },
+      { id: 'mins', type: 'number', unit: 'min', req: 1, en: 'Minutes for one training session', fr: 'Minutes pour une séance d\'entraînement', h0: ['This is extra time, on top of your 3 daily bursts (9 min) and your 10-minute corrective block, which fit around your day.', 'C\'est du temps en plus de vos 3 efforts quotidiens (9 min) et de votre bloc correctif de 10 minutes, qui s\'insèrent dans votre journée.'], h: ['Be honest: a plan you finish beats a longer one you skip.', 'Soyez honnête : un plan qu\'on termine vaut mieux qu\'un plan trop long qu\'on saute.'] },
       { id: 'blockTime', type: 'radio', o: [['07:00', 'Early morning', 'Tôt le matin'], ['09:00', 'Morning', 'Matin'], ['13:00', 'Midday', 'Midi'], ['18:30', 'Evening', 'Soir']], en: 'Best time for your 10-minute daily corrective block', fr: 'Meilleur moment pour votre bloc correctif quotidien de 10 minutes' }] },
     { id: 'kit', en: ['Where and with what', 'Every exercise uses only what you have.'], fr: ['Où et avec quoi', 'Chaque exercice n\'utilise que ce que vous avez.'], f: [
-      { id: 'equip', type: 'checks', o: [['dumbbells', 'Dumbbells', 'Haltères'], ['barbell', 'Barbell and rack', 'Barre et rack'], ['bench', 'Bench or sturdy step', 'Banc ou marche solide'], ['cable', 'Cable machine', 'Poulie'], ['bands', 'Resistance bands', 'Élastiques'], ['pull-up bar', 'Pull-up bar', 'Barre de traction'], ['bike', 'Bike', 'Vélo'], ['foam roller', 'Foam roller', 'Rouleau de massage']], en: 'Equipment you have (leave empty for none)', fr: 'Matériel disponible (laissez vide si aucun)' }] },
+      { id: 'equip', type: 'checks', o: [['dumbbells', 'Dumbbells', 'Haltères'], ['barbell', 'Barbell and rack', 'Barre et rack'], ['bench', 'Bench or sturdy step', 'Banc ou marche solide'], ['cable', 'Cable machine', 'Poulie'], ['bands', 'Resistance bands', 'Élastiques'], ['pull-up bar', 'Pull-up bar', 'Barre de traction'], ['bike', 'Bike', 'Vélo'], ['foam roller', 'Foam roller', 'Rouleau de massage']], none: ['none', 'Nothing, bodyweight only', 'Rien, poids du corps seulement'], en: 'Equipment you have at home or where you train', fr: 'Matériel disponible chez vous ou là où vous vous entraînez', h: ['No equipment is fine: every session works with bodyweight, a wall, a chair and a door frame.', 'Sans matériel, c\'est possible : chaque séance fonctionne avec le poids du corps, un mur, une chaise et un cadre de porte.'] }] },
     { id: 'food', en: ['Food', 'Sets your food guide and daily check.'], fr: ['Alimentation', 'Règle votre guide et votre suivi alimentaires.'], f: [
       { id: 'diet', type: 'radio', req: 1, o: [['all', 'Eat everything', 'Je mange de tout'], ['vegetarian', 'Vegetarian', 'Végétarien'], ['vegan', 'Vegan', 'Végan'], ['pescatarian', 'Pescatarian', 'Pescétarien'], ['halal', 'Halal', 'Halal'], ['kosher', 'Kosher', 'Casher']], en: 'Eating pattern', fr: 'Mode alimentaire' },
       { id: 'allergy', type: 'checks', o: [['nut', 'Nuts or peanuts', 'Fruits à coque ou arachides'], ['fish', 'Fish', 'Poisson'], ['gluten', 'Gluten', 'Gluten'], ['dairy', 'Dairy', 'Produits laitiers']], en: 'Allergies or intolerances', fr: 'Allergies ou intolérances' },
@@ -54,7 +54,7 @@
     'incline-push-up': ['push', 0], 'knee-push-up': ['push', 0], 'db-floor-press': ['push', 1], 'incline-db-press': ['push', 1], 'push-up': ['push', 2],
     'db-overhead-press': ['press', 1], 'landmine-press': ['press', 1],
     'band-pull-apart': ['rear', 0], 'superman': ['rear', 0], 'face-pull': ['rear', 0], 'reverse-fly': ['rear', 1],
-    'inverted-row': ['pull', 1], 'db-row': ['pull', 1], 'bird-dog-row': ['pull', 1], 'cable-row-1arm': ['pull', 1], 'cable-pulldown-1arm': ['pull', 1], 'pull-up': ['pull', 2],
+    'inverted-row': ['pull', 1], 'db-row': ['pull', 1], 'bird-dog-row': ['pull', 1], 'cable-row-1arm': ['pull', 1], 'cable-pulldown-1arm': ['pull', 1], 'pull-up': ['pull', 2], 'door-row': ['pull', 0],
     'wall-sit': ['squat', 0], 'bodyweight-squat': ['squat', 0], 'goblet-box-squat': ['squat', 1], 'back-squat': ['squat', 2],
     'step-down': ['single', 0], 'step-up': ['single', 1], 'split-squat': ['single', 1], 'reverse-lunge': ['single', 1], 'lateral-lunge': ['single', 1], 'bulgarian-split-squat': ['single', 2], 'single-leg-squat': ['single', 2],
     'glute-bridge': ['hinge', 0], 'hip-hinge-stick': ['hinge', 0], 'single-leg-bridge': ['hinge', 1], 'cable-pull-through': ['hinge', 1], 'db-rdl': ['hinge', 1], 'db-deadlift-blocks': ['hinge', 1], 'single-leg-rdl': ['hinge', 2], 'trap-bar-deadlift': ['hinge', 2],
@@ -91,7 +91,7 @@
   function nameOf(id) { return W.LIB[id] ? W.LIB[id].n : id; }
 
   W.buildPlan = function (a) {
-    var eq = a.equip || [], safety = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7'].some(function (k) { return a[k] === 'yes'; });
+    var eq = (a.equip || []).filter(function (x) { return x !== 'none' && x !== 'other'; }), safety = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7'].some(function (k) { return a[k] === 'yes'; });
     var lvl = { new: 0, back: 0, lt1: 1, y13: 2, y3: 2 }[a.exp] || 0; if (safety) lvl = 0;
     var pain = +a.pain || 0, conf = a.conf == null ? 5 : +a.conf, side = a.side === 'left' || a.side === 'right' ? a.side : null;
     var lowRecovery = (+a.sleep && +a.sleep < 6) || +a.stress >= 8;
@@ -99,8 +99,8 @@
     if (areas.indexOf('knee') >= 0 && avoid.indexOf('squat') < 0) avoid.push('squat');
     if (areas.indexOf('lower') >= 0 && avoid.indexOf('hinge') < 0) avoid.push('hinge');
     if (safety) avoid = avoid.filter(function (x) { return x !== 'run'; });
-    var goals = (a.goals && a.goals.length ? a.goals : [a.goal || 'health']).slice(0, 3), G = function (k) { return goals.indexOf(k) >= 0; };
-    var goal = goals[0];
+    var goals = (a.goals || [a.goal || 'health']).filter(function (x) { return x && x !== 'other'; }).slice(0, 3); if (!goals.length) goals = ['health']; var _g = goals, G = function (k) { return goals.indexOf(k) >= 0; };
+    goals = _g; var goal = goals[0];
     // main lifts follow the strength/muscle goal if chosen; accessories follow fat/fitness; correctives always present
     var main = G('strength') && goals.indexOf('strength') <= (goals.indexOf('muscle') < 0 ? 9 : goals.indexOf('muscle')) ? ['4', '5–8', '90–120 s'] : G('muscle') ? ['3–4', '8–12', '60–90 s'] : ['3', '10–12', '60 s'];
     var acc = (G('fat') || G('fitness')) ? ['3', '12–15', '45 s'] : (G('posture') || G('pain')) ? ['2–3', '10–12', '60 s'] : ['3', '10–12', '60 s'];
@@ -119,12 +119,12 @@
     });
 
     // pick best exercise for a pattern
-    var used = {};
+    var used = {}, useCount = {}, blockIds = {};
     function pick(pat, avoidIds) {
-      var c = Object.keys(M).filter(function (id) { return M[id][0] === pat && M[id][1] <= lvl && has(eq, id) && !used[id] && !(avoidIds || []).some(function (x) { return x === id; }); });
+      var c = Object.keys(M).filter(function (id) { return M[id][0] === pat && M[id][1] <= lvl && has(eq, id) && !used[id] && !blockIds[id] && !(avoidIds || []).some(function (x) { return x === id; }); });
       if (pain >= 5) c = c.filter(function (id) { return M[id][1] === 0 || c.length === 1; });
-      c.sort(function (x, y) { return M[y][1] - M[x][1]; });
-      if (!c.length) return null; used[c[0]] = 1; return c[0];
+      c.sort(function (x, y) { return (useCount[x] || 0) - (useCount[y] || 0) || M[y][1] - M[x][1]; });
+      if (!c.length) return null; used[c[0]] = 1; useCount[c[0]] = (useCount[c[0]] || 0) + 1; return c[0];
     }
     function exItem(id, slot) {
       var L = W.LIB[id], uni = L.u, d = DOSE[id];
@@ -160,15 +160,21 @@
     var templates = nStr === 1 ? [['squat', 'push', 'pull', 'hinge', 'core', 'rear']] :
       [['squat', 'push', 'pull', 'core', 'rear', 'carry'], ['hinge', 'single', 'pull', 'press', 'core', 'carry'], ['single', 'push', 'rear', 'hinge', 'core', 'pull']];
     var names = { en: ['session A — full body', 'session B — hips and back', 'session C — legs and balance'], fr: ['séance A — corps entier', 'séance B — hanches et dos', 'séance C — jambes et équilibre'] };
+    // daily corrective block (~10 min) from pain areas
+    var block = [], seen = {};
+    var ars = areas.length ? areas : ['none'];
+    for (var r = 0; r < 4 && block.length < 4; r++) ars.forEach(function (ar) { var x = (CORR[ar] || [])[r]; if (x && block.length < 4 && !seen[x[0]] && has(eq, x[0])) { seen[x[0]] = 1; block.push({ name: nameOf(x[0]), dur: x[1], note: W.LIB[x[0]].p, id: x[0] }); } });
+    block.forEach(function (x) { blockIds[x.id] = 1; });
     var WORKOUTS = {}, letters = ['A', 'B', 'C'];
-    var warm = CORR[(areas[0] || 'none')] || CORR.none;
+    var warmPool = []; (areas.length ? areas : []).concat(['none']).forEach(function (ar) { (CORR[ar] || []).forEach(function (x) { if (!blockIds[x[0]] && !warmPool.some(function (y) { return y[0] === x[0]; })) warmPool.push(x); }); });
+    [['knee-drive', '30 s'], ['childs-pose', '30 s'], ['cat-cow', '8 slow rounds'], ['bird-dog', '2 × 5 each side']].forEach(function (x) { if (!blockIds[x[0]] && !warmPool.some(function (y) { return y[0] === x[0]; })) warmPool.push(x); });
     for (var s = 0; s < nStr; s++) {
-      var exs = [];
+      var exs = []; used = {};
       templates[s % templates.length].forEach(function (p) {
         if (exs.length >= nEx) return;
         var e = slotEx(p, p === 'press' ? 'push' : p === 'carry' ? 'core' : p === 'rear' ? 'pull' : null); if (e) exs.push(e);
       });
-      WORKOUTS[letters[s]] = { name: names, focus: { en: 'Time cap: ' + mins + ' min including the warm-up.', fr: 'Durée max : ' + mins + ' min échauffement compris.' }, warmup: warm.filter(function (x) { return has(eq, x[0]); }).slice(0, (G('posture') || G('pain')) ? 3 : 2).map(function (x) { return { name: nameOf(x[0]), dur: x[1], note: W.LIB[x[0]].p }; }), exercises: exs, idx: s };
+      WORKOUTS[letters[s]] = { name: names, focus: { en: 'Time cap: ' + mins + ' min including the warm-up.', fr: 'Durée max : ' + mins + ' min échauffement compris.' }, warmup: warmPool.filter(function (x) { return has(eq, x[0]) && !exs.some(function (e) { return e.id === x[0]; }); }).slice(0, (G('posture') || G('pain')) ? 3 : 2).map(function (x) { return { name: nameOf(x[0]), dur: x[1], note: W.LIB[x[0]].p }; }), exercises: exs, idx: s };
     }
     // any ladder not yet placed goes into session A (or B)
     Object.keys(ladders).forEach(function (k) {
@@ -187,14 +193,11 @@
       else WO[dn[d]] = { type: 'mobility', label: { en: 'mobility and corrective', fr: 'mobilité et correctif' }, note: { en: 'Longer corrective session, about 20 min.', fr: 'Séance corrective plus longue, environ 20 min.' } };
     });
 
-    // daily corrective block (~10 min) from pain areas
-    var block = [], seen = {};
-    var ars = areas.length ? areas : ['none'];
-    for (var r = 0; r < 4 && block.length < 4; r++) ars.forEach(function (ar) { var x = (CORR[ar] || [])[r]; if (x && block.length < 4 && !seen[x[0]] && has(eq, x[0])) { seen[x[0]] = 1; block.push({ name: nameOf(x[0]), dur: x[1], note: W.LIB[x[0]].p, id: x[0] }); } });
-    var mob = []; Object.keys(CORR).forEach(function (ar) { if ((areas.length ? areas : ['none']).indexOf(ar) >= 0) CORR[ar].forEach(function (x) { if (!mob.some(function (m) { return m.id === x[0]; }) && has(eq, x[0])) mob.push({ name: nameOf(x[0]), dur: x[1], note: W.LIB[x[0]].p, id: x[0] }); }); });
+    var mob = [];
+    warmPool.concat([['hip-flexor-stretch', '30 s each side'], ['calf-stretch', '30 s each side'], ['single-leg-balance', '3 × 30 s each leg'], ['glute-bridge', '2 × 12']]).forEach(function (x) { if (mob.length < 6 && !mob.some(function (m) { return m.id === x[0]; }) && has(eq, x[0]) && !blockIds[x[0]]) mob.push({ name: nameOf(x[0]), dur: x[1], note: W.LIB[x[0]].p, id: x[0] }); });
 
     return {
-      v: 1, builtAt: new Date().toISOString(), safety: safety, lvl: lvl, side: side,
+      v: 2, builtAt: new Date().toISOString(), safety: safety, lvl: lvl, side: side,
       WO_PLAN: WO, WORKOUTS: WORKOUTS, MOBILITY: mob, BLOCK: block, ladders: ladders,
       RUN_LADDER: ladders.run ? { ladder: ladders.run } : null,
       summary: { goal: goal, goals: goals, days: days, mins: mins, nStr: nStr, nCardio: nCardio }

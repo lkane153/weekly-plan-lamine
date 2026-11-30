@@ -605,7 +605,7 @@
     return '<main class="screen"><h1>' + esc(t('tabMe')) + '</h1>' +
       '<section class="card"><h2>' + esc(t('youTitle')) + '</h2>' + facts.map(function (f) { return '<div class="trow small"><span>' + esc(f[0]) + '</span><span class="strong right">' + esc(f[1]) + '</span></div>'; }).join('') +
       numbersCard(nums()) + '<button class="primary" data-a="go" data-to="editSetup">' + esc(t('editProfile')) + '</button></section>' +
-      '<section class="card"><h2>' + esc(t('myPlanTitle')) + '</h2><p class="small">' + esc(t('retakeBody')) + '</p><button class="secondary" data-a="retakeQuiz">' + esc(t('retakeBtn')) + '</button></section>' +
+      '<section class="card"><h2>' + esc(t('myPlanTitle')) + '</h2><p class="small">' + esc(t('retakeBody')) + '</p>' + myNotes() + '<button class="secondary" data-a="retakeQuiz">' + esc(t('retakeBtn')) + '</button></section>' +
       '<section class="card"><div class="row"><h2>' + esc(t('setLang')) + '</h2>' + langSwitch() + '</div></section>' +
       '<section class="card"><h2>' + esc(t('burstsTitle')) + '</h2><p class="small muted">' + esc(S.setup.times.map(function (x, i) { return x + ' ' + exL(S.setup.ex[i])[0]; }).join(' · ')) + '</p><button class="secondary" data-a="go" data-to="editSetup">' + esc(t('edit')) + '</button></section>' +
       '<section class="card"><h2>' + esc(t('calTitle')) + '</h2>' +
@@ -652,11 +652,15 @@
       '<div class="muted small">' + esc(t('qStep', { n: qi + 1, t: W.Q.length })) + ' · ' + esc(t('qIntro')) + '</div><h1>' + esc(sec[Ls][0]) + '</h1><p class="muted small">' + esc(sec[Ls][1]) + '</p>';
     sec.f.forEach(function (f) {
       var v = a[f.id], bad = UI.qBad && f.req && (v == null || v === '' || (Array.isArray(v) && !v.length));
-      h += '<section class="card' + (bad ? ' badq' : '') + '"><div class="strong">' + esc(f[Ls]) + (f.req ? ' <span class="warn">*</span>' : '') + '</div>' + (f.h ? '<p class="small muted">' + esc(f.h[Ls === 'fr' ? 1 : 0]) + '</p>' : '');
+      h += '<section class="card' + (bad ? ' badq' : '') + '"><div class="strong">' + esc(f[Ls]) + (f.req ? ' <span class="warn">*</span>' : '') + '</div>' + (f.h0 ? '<div class="tip small">' + esc(f.h0[Ls === 'fr' ? 1 : 0]) + '</div>' : '') + (f.h ? '<p class="small muted">' + esc(f.h[Ls === 'fr' ? 1 : 0]) + '</p>' : '');
+      var oth = f.id !== 'sex' && (f.type === 'radio' || f.type === 'checks'), othOn = oth && (f.type === 'radio' ? v === 'other' : (v || []).indexOf('other') >= 0);
+      var othChip = oth ? opt(t('otherOpt'), othOn, false, f.type === 'radio' ? 'qset' : 'qtog', 'data-k="' + f.id + '" data-v="other"' + (f.max ? ' data-max="' + f.max + '"' : '')) : '';
+      var noneChip = f.none ? opt(f.none[Ls === 'fr' ? 2 : 1], (v || []).indexOf('none') >= 0, false, 'qtog', 'data-k="' + f.id + '" data-v="none"') : '';
+      var othBox = othOn ? (f.id === 'blockTime' ? '<input type="time" value="' + esc(a[f.id + 'Other'] || '') + '" data-in="qtext" data-k="' + f.id + 'Other" aria-label="' + esc(t('otherOpt')) + '">' : '<input type="text" value="' + esc(a[f.id + 'Other'] || '') + '" placeholder="' + esc(t('otherPh')) + '" data-in="qtext" data-k="' + f.id + 'Other" aria-label="' + esc(t('otherOpt')) + '">') : '';
       if (f.type === 'text') h += '<input type="text" value="' + esc(v || '') + '" data-in="qtext" data-k="' + f.id + '" aria-label="' + esc(f[Ls]) + '">';
       else if (f.type === 'number') h += '<label class="row"><input class="short wide" type="number" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" data-in="qtext" data-k="' + f.id + '" aria-label="' + esc(f[Ls]) + '"><span class="muted">' + esc(f.unit || '') + '</span></label>';
-      else if (f.type === 'radio') h += '<div class="chips">' + f.o.map(function (o) { return opt(o[Ls === 'fr' ? 2 : 1], v === o[0], false, 'qset', 'data-k="' + f.id + '" data-v="' + o[0] + '"'); }).join('') + '</div>';
-      else if (f.type === 'checks') h += '<div class="chips">' + f.o.map(function (o) { var ix = (v || []).indexOf(o[0]); return opt((f.ranked && ix >= 0 ? (ix + 1) + '. ' : '') + o[Ls === 'fr' ? 2 : 1], ix >= 0, false, 'qtog', 'data-k="' + f.id + '" data-v="' + o[0] + '"' + (f.max ? ' data-max="' + f.max + '"' : '')); }).join('') + '</div>';
+      else if (f.type === 'radio') h += '<div class="chips">' + f.o.map(function (o) { return opt(o[Ls === 'fr' ? 2 : 1], v === o[0], false, 'qset', 'data-k="' + f.id + '" data-v="' + o[0] + '"'); }).join('') + othChip + '</div>' + othBox;
+      else if (f.type === 'checks') h += '<div class="chips">' + noneChip + f.o.map(function (o) { var ix = (v || []).indexOf(o[0]); return opt((f.ranked && ix >= 0 ? (ix + 1) + '. ' : '') + o[Ls === 'fr' ? 2 : 1], ix >= 0, false, 'qtog', 'data-k="' + f.id + '" data-v="' + o[0] + '"' + (f.max ? ' data-max="' + f.max + '"' : '')); }).join('') + othChip + '</div>' + othBox;
       else if (f.type === 'yn') h += '<div class="opts">' + opt(t('no'), v === 'no', false, 'qset', 'data-k="' + f.id + '" data-v="no"') + opt(t('yes'), v === 'yes', false, 'qset', 'data-k="' + f.id + '" data-v="yes"') + '</div>';
       else if (f.type === 'scale') h += '<div class="grid11">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return opt(String(n), +v === n && v !== '' && v != null, false, 'qset', 'data-k="' + f.id + '" data-v="' + n + '"'); }).join('') + '</div>';
       else if (f.type === 'days') h += '<div class="grid7">' + ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(function (d, i) { return opt(t('days')[i], (v || []).indexOf(d) >= 0, false, 'qtog', 'data-k="' + f.id + '" data-v="' + d + '"'); }).join('') + '</div>';
@@ -666,10 +670,15 @@
     if (UI.qBad) h += '<p class="warn strong small">' + esc(t('qMissing')) + '</p>';
     return h + '<button class="primary" data-a="qNext">' + esc(qi < W.Q.length - 1 ? t('next') : (fromProfile ? t('qRebuild') : t('qFinish'))) + '</button></main>';
   }
+  function myNotes() {
+    var a = S.answers || {}, Ls = L(), out = [];
+    W.Q.forEach(function (sec) { sec.f.forEach(function (f) { var x = a[f.id + 'Other']; if (x && f.id !== 'blockTime') out.push([f[Ls], x]); if (f.id === 'success' && a.success) out.push([f[Ls], a.success]); }); });
+    return out.length ? '<div class="numbers"><div class="lab">' + esc(t('yourWords')) + '</div>' + out.map(function (o) { return '<div class="small"><span class="muted">' + esc(o[0]) + '</span><br>' + esc(o[1]) + '</div>'; }).join('') + '</div>' : '';
+  }
   function qValid() { var a = ans(); return W.Q[UI.qi || 0].f.every(function (f) { var v = a[f.id]; return !f.req || !(v == null || v === '' || (Array.isArray(v) && !v.length)); }); }
   function draftFromAnswers(d) {
     var a = ans(); d.sex = a.sex || d.sex; d.age = a.age || d.age; d.height = a.height || d.height; d.weight = a.weight || d.weight;
-    d.track = 'plan'; d.batTime = a.blockTime || d.batTime || '08:00'; d.diet = d.diet || {};
+    d.track = 'plan'; d.batTime = (a.blockTime === 'other' ? a.blockTimeOther : a.blockTime) || d.batTime || '08:00'; d.diet = d.diet || {};
     var map = { vegetarian: 'vegetarian', vegan: 'vegan', pescatarian: 'pescatarian', halal: 'nopork', kosher: 'nopork' }; if (map[a.diet]) d.diet[map[a.diet]] = true;
     (a.allergy || []).forEach(function (x) { var m2 = { nut: 'nutallergy', fish: 'fishallergy', gluten: 'glutenfree', dairy: 'nodairy' }[x]; if (m2) d.diet[m2] = true; });
     if ((a.goals || []).indexOf('fat') >= 0) d.goal = 'lose'; else d.goal = d.goal || 'keep';
@@ -705,7 +714,8 @@
         : '<button class="primary" data-a="go" data-to="session">▶ ' + esc(t('openSession')) + '</button>') + '</section>';
     return h;
   }
-  function secOf(s) { var m = String(s || '').match(/(\d+)(?:\s*[–-]\s*\d+)?\s*s(?:ec)?\b/); return m ? +m[1] : 0; }
+  function secOf(s) { var m = String(s || '').match(/(\d+)(?:\s*[–-]\s*\d+)?\s*s(?:ec)?\b(?!\s*hold)/); return m ? +m[1] : 0; }
+  function restOf(s) { var m = String(s || '').match(/(\d+)(?:\s*[–-]\s*\d+)?\s*s\s*(?:rest|repos)|(?:rest|repos)\s*(\d+)/i); return m ? +(m[1] || m[2]) : 0; }
   function setPlan(ex) {
     var s = String(ex.setsLabel || ''), m = s.match(/(\d+)\s*[RD]\s*\/\s*(\d+)\s*[LG]/);
     if (m) return [['R', +m[1]], ['L', +m[2]]];
@@ -718,28 +728,35 @@
     for (var i = 0; i < ds.length; i++) { var e = ((S.plan[ds[i]].ex || {})[name] || {}).sets; if (e && e[key] && (e[key].w != null || e[key].r != null)) return e[key]; }
     return null;
   }
+  // one consistent set table for every exercise and drill
+  function setTable(name, groups, o) {
+    var sets = (((plog(today()).ex || {})[name]) || {}).sets || {}, cols = o.bw ? ' bw' : '', tot = groups.reduce(function (a, g) { return a + g[1]; }, 0);
+    var h = '<div class="settab"><div class="setrow hd' + cols + '"><span>' + esc(t('setH')) + '</span>' + (o.bw ? '' : '<span>kg</span>') + '<span>' + esc(o.timed ? t('secH') : t('repsH')) + '</span><span></span></div>';
+    groups.forEach(function (g) {
+      for (var i = 1; i <= g[1]; i++) {
+        var k = g[0] + i, c = sets[k] || {}, p = lastSet(name, k) || {}, ok = !!c.ok;
+        var cell = function (f, step, ph) { return '<input type="number" inputmode="decimal" step="' + step + '" value="' + (c[f] == null ? '' : esc(c[f])) + '" placeholder="' + (p[f] != null ? esc(dec(p[f])) : ph || '–') + '" data-in="setcell" data-ex="' + esc(name) + '" data-k="' + k + '" data-f="' + f + '" aria-label="' + esc(k + ' ' + f) + '">'; };
+        var dat = ' data-ex="' + esc(name) + '" data-k="' + k + '" data-rest="' + (o.rest || 0) + '" data-tot="' + tot + '"';
+        h += '<div class="setrow' + cols + (ok ? ' ok' : '') + '"><span class="strong small">' + esc(g[0] ? (g[0] === 'R' ? t('sideR') : t('sideL')) + ' ' + i : i) + '</span>' + (o.bw ? '' : cell('w', 0.5)) +
+          (o.timed ? '<span class="holdc">' + cell('r', 5, String(o.hold)) + '<button class="pill sm" data-a="hold" data-s="' + (c.r || p.r || o.hold) + '"' + dat + ' aria-label="' + esc(t('holdT')) + '">▶</button></span>' : cell('r', 1, o.reps)) +
+          '<button class="tick' + (ok ? ' on' : '') + '" aria-pressed="' + ok + '" aria-label="' + esc(t('done')) + '" data-a="setTick"' + dat + '>✓</button></div>';
+      }
+    });
+    return h + '<p class="tiny muted">' + esc(o.timed ? t('holdHint') : o.rest ? t('setHint') : t('setHint0')) + '</p></div>';
+  }
+  function allDone(name) { var s = (((plog(today()).ex || {})[name]) || {}).sets || {}; return Object.keys(s).length && Object.keys(s).every(function (k) { return s[k].ok; }); }
   function exCard(ex, key) {
-    var v = (plog(today()).ex || {})[ex.name] || {}, sets = v.sets || {};
-    var timed = !!ex.timed, hold = timed ? (secOf(ex.repsLabel) || secOf(ex.setsLabel) || 30) : 0, bw = !!ex.bodyweight;
-    var h = '<section class="card ex"><div class="row"><span class="strong">' + esc(ex.name) + '</span><span class="small accent strong nowrap">' + esc(ex.setsLabel) + (ex.rest && ex.rest !== '—' ? ' · ' + esc(ex.rest) : '') + '</span></div>' +
+    var timed = !!ex.timed || (!/\d+\s*m\b/.test(ex.setsLabel) && secOf(ex.setsLabel + ' ' + (ex.repsLabel || '')) > 0);
+    var h = '<section class="card ex' + (allDone(ex.name) ? ' isdone' : '') + '"><div class="row"><span class="strong">' + esc(ex.name) + '</span><span class="small accent strong nowrap">' + esc(ex.setsLabel) + (ex.rest && ex.rest !== '—' ? ' · ' + esc(ex.rest) : '') + '</span></div>' +
       plainOf(ex.name) + figOf(ex.name);
     if (ex.repsLabel) h += '<div class="small accent strong">' + esc(ex.repsLabel) + '</div>';
     if (ex.tempo || ex.breathe) h += '<div class="chips small">' + (ex.tempo ? '<span class="chip">↕ ' + esc(ex.tempo) + '</span>' : '') + (ex.breathe ? '<span class="chip">◉ ' + esc(ex.breathe) + '</span>' : '') + '</div>';
     if (ex.side) h += '<div class="note small">' + esc(ex.side) + '</div>';
     if (ex.tip) h += '<details class="small"><summary class="accent">' + esc(t('howTo')) + '</summary><p>' + esc(ex.tip) + '</p></details>';
     if (ex.ladder) h += ladderBox(ex.ladder);
-    var cols = bw ? ' bw' : '';
-    h += '<div class="settab"><div class="setrow hd' + cols + '"><span>' + esc(t('setH')) + '</span>' + (bw ? '' : '<span>kg</span>') + '<span>' + esc(timed ? t('secH') : t('repsH')) + '</span><span></span></div>';
-    setPlan(ex).forEach(function (g) {
-      for (var i = 1; i <= g[1]; i++) {
-        var k = g[0] + i, c = sets[k] || {}, p = lastSet(ex.name, k) || {}, ok = !!c.ok;
-        var cell = function (f, step) { return '<input type="number" inputmode="decimal" step="' + step + '" value="' + (c[f] == null ? '' : esc(c[f])) + '" placeholder="' + (p[f] == null ? '–' : esc(dec(p[f]))) + '" data-in="setcell" data-ex="' + esc(ex.name) + '" data-k="' + k + '" data-f="' + f + '" aria-label="' + esc(k + ' ' + f) + '">'; };
-        h += '<div class="setrow' + cols + (ok ? ' ok' : '') + '"><span class="strong small">' + esc(g[0] ? (g[0] === 'R' ? t('sideR') : t('sideL')) + ' ' + i : i) + '</span>' + (bw ? '' : cell('w', 0.5)) +
-          (timed ? '<span class="holdc">' + cell('r', 5) + '<button class="pill sm" data-a="hold" data-s="' + (c.r || p.r || hold) + '" aria-label="' + esc(t('holdT')) + '">▶</button></span>' : cell('r', 1)) +
-          '<button class="tick' + (ok ? ' on' : '') + '" aria-pressed="' + ok + '" aria-label="' + esc(t('done')) + '" data-a="setTick" data-ex="' + esc(ex.name) + '" data-k="' + k + '" data-rest="' + (secOf(ex.rest) || 60) + '">✓</button></div>';
-      }
-    });
-    return h + '<p class="tiny muted">' + esc(t('setHint')) + '</p></div></section>';
+    var rp = String(ex.setsLabel).match(/[×x]\s*(\d+(?:\s*[–-]\s*\d+)?)/);
+    h += setTable(ex.name, setPlan(ex), { bw: !!ex.bodyweight, timed: timed, hold: timed ? (secOf(ex.repsLabel) || secOf(ex.setsLabel) || 30) : 0, rest: secOf(ex.rest) || 60, reps: rp ? rp[1].replace(/\s/g, '') : '' });
+    return h + '</section>';
   }
   function ladderBox(ld) {
     var cur = ladderStep(ld);
@@ -751,9 +768,13 @@
       }).join('') + '<p class="tiny muted">' + esc(ld.move) + ' ' + esc(t('tapStep')) + '</p></div>';
   }
   function itemCard(m, extra) {
-    var done = !!((plog(today()).items || {})[m.name]), lab = extra || m.dur || '', hs = secOf(m.dur || lab);
-    return '<section class="card ex' + (done ? ' isdone' : '') + '"><div class="row"><span class="strong">' + esc(m.name) + '</span><button class="tick' + (done ? ' on' : '') + '" aria-pressed="' + done + '" aria-label="' + esc(t('done')) + '" data-a="itemTick" data-k="' + esc(m.name) + '">✓</button></div>' +
-      '<div class="row"><span class="small accent strong">' + esc(lab) + '</span>' + (hs ? '<button class="pill sm" data-a="hold" data-s="' + hs + '">▶ ' + hs + ' s</button>' : '') + '</div>' + plainOf(m.name) + figOf(m.name) + (m.note ? '<details class="small"><summary class="accent">' + esc(t('howTo')) + '</summary><p>' + esc(m.note) + '</p></details>' : '') + '</section>';
+    var lab = extra || m.dur || '', done = allDone(m.name);
+    var nm = lab.match(/^(\d+)(?:\s*[–-]\s*\d+)?\s*[×x]/), n = m.sets ? parseInt(m.sets, 10) : nm ? +nm[1] : 1;
+    var hs = secOf(m.dur || lab), rp = (m.reps || lab).match(/(\d+(?:\s*[–-]\s*\d+)?)\s*(?:reps|répét|each|chaque|slow|breath|resp|rounds|tours|$)/);
+    var rest = restOf(lab) || (m.rest ? secOf(m.rest) || +(String(m.rest).match(/\d+/) || [0])[0] : 0);
+    return '<section class="card ex' + (done ? ' isdone' : '') + '"><div class="row"><span class="strong">' + esc(m.name) + '</span>' + (done ? '<span class="accent strong small">✓ ' + esc(t('done')) + '</span>' : '') + '</div>' +
+      '<div class="small accent strong">' + esc(lab) + '</div>' + plainOf(m.name) + figOf(m.name) + (m.note ? '<details class="small"><summary class="accent">' + esc(t('howTo')) + '</summary><p>' + esc(m.note) + '</p></details>' : '') +
+      setTable(m.name, (hs > 0 && /each (side|leg)|chaque (côté|jambe)/i.test(lab)) ? [['R', Math.min(6, n)], ['L', Math.min(6, n)]] : [['', Math.max(1, Math.min(6, n))]], { bw: true, timed: hs > 0, hold: hs, rest: rest, reps: rp ? rp[1].replace(/\s/g, '') : '' }) + '</section>';
   }
   function footBlock(dn, full) {
     var info = W.WP.FOOT_DAY_TYPE[dn]; if (!info) return '';
@@ -847,6 +868,7 @@
   // ---------- render ----------
   var root;
   function render() {
+    if (S.genPlan && (S.genPlan.v || 1) < 2 && S.answers) { S.genPlan = W.buildPlan(S.answers); save(); }
     if (S.genPlan && (!W.WP || W.WP._lang !== L() || W.WP._at !== S.genPlan.builtAt)) { refreshWP(); if (W.WP) { W.WP._lang = L(); W.WP._at = S.genPlan.builtAt; } }
     var scrollKeep = UI.keepScroll ? window.scrollY : null;
     var html;
@@ -862,6 +884,7 @@
       if (UI.sheet) html += viewBurstSheet();
       if (UI.log) html += viewLogSheet();
     }
+    if (UI.rt && UI.sub !== 'session' && UI.sub !== 'block') rtEnd();
     root.innerHTML = html + rtHTML();
     document.documentElement.lang = L();
     document.body.classList.toggle('noscroll', !!(UI.sheet || UI.log || UI.btimer || UI.walk));
@@ -870,7 +893,7 @@
   }
   function rerender() { UI.keepScroll = true; render(); }
   function go(to) {
-    if (to !== 'session') rtEnd();
+    if (to !== 'session' && to !== 'block') rtEnd();
     UI.toast = ''; UI.whyFrom = null;
     if (['today', 'food', 'why', 'progress', 'me'].indexOf(to) >= 0) { UI.tab = to; UI.sub = null; }
     else { if (to === 'editSetup') UI.draft = defaultDraft(); if (to === 'timer') UI.timerBack = UI.sub || 'today'; UI.sub = to; }
@@ -895,15 +918,15 @@
   var rtTicker = null;
   function rtHTML() { var r = UI.rt; if (!r) return ''; return '<div class="rtbar ' + r.kind + '" id="rtbar"><span class="strong">' + esc(r.kind === 'hold' ? t('holdT') : t('restT')) + '</span><span class="rtv" id="rtv">' + mmss(r.left) + '</span><button class="pill sm" data-a="rtAdd">+15 s</button><button class="pill sm" data-a="rtStop">' + esc(t('skipT')) + '</button></div>'; }
   function mmss(n) { return Math.floor(n / 60) + ':' + pad(n % 60); }
-  function rtStart(kind, sec) {
+  function rtStart(kind, sec, after) {
     if (rtTicker) clearInterval(rtTicker);
-    UI.rt = { kind: kind, left: sec }; beep(1); keepAwake(true);
+    UI.rt = { kind: kind, left: sec, after: after || null }; beep(1); keepAwake(true);
     var old = document.getElementById('rtbar'); if (old) old.remove(); root.insertAdjacentHTML('beforeend', rtHTML());
     rtTicker = setInterval(function () {
       if (!UI.rt) { clearInterval(rtTicker); rtTicker = null; return; }
       UI.rt.left--; var el = document.getElementById('rtv'); if (el) el.textContent = mmss(Math.max(0, UI.rt.left));
       if (UI.rt.left <= 3 && UI.rt.left > 0) beep(1);
-      if (UI.rt.left <= 0) { beep(3); rtEnd(); }
+      if (UI.rt.left <= 0) { beep(3); var a = UI.rt.after; rtEnd(); if (a) a(); }
     }, 1000);
   }
   function rtEnd() { if (rtTicker) clearInterval(rtTicker); rtTicker = null; UI.rt = null; keepAwake(false); var b = document.getElementById('rtbar'); if (b) b.remove(); }
@@ -967,7 +990,7 @@
       day(addDays(today(), -1)).food = f; save(); UI.fd = null; UI.fdEdit = false; rerender();
     },
     qset: function (d) { ans()[d.k] = d.v; save(); rerender(); },
-    qtog: function (d) { var a = ans(); a[d.k] = a[d.k] || []; var i = a[d.k].indexOf(d.v); if (i >= 0) a[d.k].splice(i, 1); else { if (d.max && a[d.k].length >= +d.max) a[d.k].shift(); a[d.k].push(d.v); } save(); rerender(); },
+    qtog: function (d) { var a = ans(); a[d.k] = a[d.k] || []; if (d.v === 'none') a[d.k] = a[d.k].indexOf('none') >= 0 ? [] : ['none']; else a[d.k] = a[d.k].filter(function (x) { return x !== 'none'; }); if (d.v === 'none') { save(); return rerender(); } var i = a[d.k].indexOf(d.v); if (i >= 0) a[d.k].splice(i, 1); else { if (d.max && a[d.k].length >= +d.max) a[d.k].shift(); a[d.k].push(d.v); } save(); rerender(); },
     qNext: function () {
       if (!qValid()) { UI.qBad = true; return rerender(); }
       UI.qBad = false;
@@ -980,13 +1003,14 @@
     batDoneBack: function () { plog(today()).bat = true; save(); UI.sub = null; UI.tab = 'today'; UI.toast = t('toastSaved'); render(); },
     batDone: function () { plog(today()).bat = true; save(); rerender(); },
     ladder: function (d) { if (!S.ladders) S.ladders = {}; S.ladders[d.k] = +d.v; save(); rerender(); },
-    setTick: function (d) {
+    setTick: function (d, force) {
       var l = plog(today()); l.ex = l.ex || {}; var e = l.ex[d.ex] = l.ex[d.ex] || {}; e.sets = e.sets || {}; var c = e.sets[d.k] = e.sets[d.k] || {};
-      c.ok = !c.ok;
-      if (c.ok) { var p = lastSet(d.ex, d.k) || {}; if (c.w == null && p.w != null) c.w = p.w; if (c.r == null && p.r != null) c.r = p.r; }
-      save(); rerender(); if (c.ok) rtStart('rest', +d.rest || 60);
+      c.ok = force ? true : !c.ok;
+      if (c.ok) { var p = lastSet(d.ex, d.k) || {}; if (c.w == null && p.w != null) c.w = p.w; if (c.r == null) c.r = p.r != null ? p.r : (force ? +force : null); }
+      var nOk = Object.keys(e.sets).filter(function (k) { return e.sets[k].ok; }).length; l.items = l.items || {}; l.items[d.ex] = nOk >= (+d.tot || 1);
+      save(); rerender(); if (c.ok && +d.rest && nOk < (+d.tot || 1)) rtStart('rest', +d.rest);
     },
-    hold: function (d) { rtStart('hold', +d.s || 30); },
+    hold: function (d) { var s = +d.s || 30; rtStart('hold', s, function () { A.setTick(d, s); }); },
     rtAdd: function () { if (UI.rt) { UI.rt.left += 15; var el = document.getElementById('rtv'); if (el) el.textContent = mmss(UI.rt.left); } },
     rtStop: function () { rtEnd(); },
     itemTick: function (d) { var l = plog(today()); l.items = l.items || {}; l.items[d.k] = !l.items[d.k]; save(); rerender(); },
