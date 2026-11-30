@@ -586,10 +586,15 @@
     for (var i = 7; i >= 0; i--) weeks.push(addDays(mon, -7 * i));
     var wd = weeks.map(weekData), labels = weeks.map(function (w) { return fmtDate(w); }), cur = wd[wd.length - 1], last7 = weekData(addDays(today(), -6));
     var h = '<main class="screen"><h1>' + esc(t('progTitle')) + '</h1>';
-    h += '<section class="card dark"><div class="lab mint">' + esc(t('weekAuto')) + '</div><p>' + esc(t('weekSummary', { b: last7.b, v: last7.vig, f: last7.food == null ? '–' : Math.round(last7.food), p: last7.prot == null ? '–' : Math.round(last7.prot), m: last7.mv })) + '</p></section>';
+    h += '<section class="card dark"><div class="lab mint">' + esc(t('weekAuto')) + '</div><p>' + esc(t('weekSummary', { b: last7.b, v: last7.vig, f: last7.food == null ? '–' : Math.round(last7.food), p: last7.prot == null ? '–' : Math.round(last7.prot), m: last7.mv })) + '</p>' + (planOn() ? (function () { var p7 = { s: 0, b: 0 }; for (var j = 0; j < 7; j++) { var dd = addDays(today(), -j), l = (S.plan || {})[dd], bb = (S.bat || {})[dd]; if (l && l.done) p7.s++; if ((l && l.bat) || (bb && (bb.am || bb.pm))) p7.b++; } return '<p>' + esc(t('planSummary', p7)) + '</p>'; })() : '') + '</section>';
     var due = nextCheck();
     h += due === 0 ? '<button class="cta" data-a="startBC"><span>' + esc(t('bodyDue')) + '</span><span class="mint">' + esc(t('bodyStart')) + ' →</span></button>'
       : '<div class="cta light muted"><span>' + esc(t('bcNextOn', { date: fmtDate(addDays(today(), due)) })) + '</span><span class="small">' + esc(t('bodyDueIn', { d: due })) + '</span></div>';
+    if (planOn()) {
+      var pw = weeks.map(planWeekStats);
+      h += '<div class="lab">' + esc(t('myPlanProg')) + '</div><section class="card"><div class="row"><span class="strong">' + esc(t('planSessions')) + '</span><span class="accent strong">' + pw[pw.length - 1].s + ' / 7</span></div>' + bars(pw.map(function (x) { return x.s; }), 7, 6, labels) +
+        '<div class="row"><span class="strong">' + esc(t('batDays')) + '</span><span class="accent strong">' + pw[pw.length - 1].b + ' / 7</span></div>' + bars(pw.map(function (x) { return x.b; }), 7, 6, labels) + '</section>' + batProgress();
+    }
     h += '<div class="lab">' + esc(t('effortTitle')) + '</div>';
     var tgt = protTarget();
     [[t('burstsDone'), wd.map(function (w) { return w.any ? w.b : null; }), 21, 15, t('burstsNote'), cur.b + ' / 21'],
@@ -628,11 +633,6 @@
       h += '</div>';
     }
     h += '</section>';
-    if (planOn()) {
-      var pw = weeks.map(planWeekStats);
-      h += '<div class="lab">' + esc(t('myPlanProg')) + '</div><section class="card"><div class="row"><span class="strong">' + esc(t('planSessions')) + '</span><span class="accent strong">' + pw[pw.length - 1].s + ' / 7</span></div>' + bars(pw.map(function (x) { return x.s; }), 7, 6, labels) +
-        '<div class="row"><span class="strong">' + esc(t('batDays')) + '</span><span class="accent strong">' + pw[pw.length - 1].b + ' / 7</span></div>' + bars(pw.map(function (x) { return x.b; }), 7, 6, labels) + '</section>' + batProgress();
-    }
     h += '<button class="cta light" data-a="go" data-to="heart"><span>' + esc(t('heartTitle')) + '</span><span class="accent">' + esc(S.heart.on ? t('phase', { n: (S.heart.stage || 0) + 1 }) : t('off')) + ' →</span></button>';
     return h + '</main>';
   }
