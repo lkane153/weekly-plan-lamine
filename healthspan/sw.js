@@ -1,6 +1,6 @@
 // Offline cache. Bump VERSION on each release so phones pick up the new files.
-var VERSION = 'hs-v1.5.1';
-var FILES = ['./', 'index.html', 'content.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+var VERSION = 'hs-v1.5.2';
+var FILES = ['./', 'index.html', 'content.js?v=1.5.2', 'app.js?v=1.5.2', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
 });
@@ -12,7 +12,9 @@ self.addEventListener('activate', function (e) {
 // Network first (so updates arrive), cache as fallback when offline.
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then(function (r) {
+  var sameOrigin = new URL(e.request.url).origin === self.location.origin;
+  var net = sameOrigin ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request);
+  e.respondWith(net.then(function (r) {
     var copy = r.clone(); caches.open(VERSION).then(function (c) { c.put(e.request, copy); }); return r;
   }).catch(function () { return caches.match(e.request).then(function (m) { return m || caches.match('index.html'); }); }));
 });

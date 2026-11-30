@@ -845,7 +845,14 @@
     window.addEventListener('beforeinstallprompt', function (ev) { ev.preventDefault(); UI.installEvt = ev; if (S.setup) rerender(); });
     window.addEventListener('appinstalled', function () { UI.installEvt = null; rerender(); });
     render();
-    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        reg.update();
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reg.update(); });
+      }).catch(function () {});
+      navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtrl && !reloaded && !UI.btimer && !UI.sheet) { reloaded = true; location.reload(); } });
+    }
   });
 
   // exposed for testing only
