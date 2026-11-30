@@ -644,7 +644,7 @@
   function refreshWP() { W.WP = S.genPlan ? toWP(S.genPlan) : null; }
 
   // ---------- questionnaire ----------
-  function ans() { if (!S.answers) S.answers = {}; return S.answers; }
+  function ans() { if (!S.answers) S.answers = {}; if (S.answers.goal && !S.answers.goals) S.answers.goals = [S.answers.goal]; return S.answers; }
   function viewQuiz(fromProfile) {
     var qi = UI.qi || 0, sec = W.Q[qi], a = ans(), Ls = L();
     var h = '<main class="screen">' + (qi > 0 || fromProfile ? '<button class="back" data-a="qBack"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' + esc(t('back')) + '</button>' : '<button class="back" data-a="introBack"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' + esc(t('back')) + '</button>') +
@@ -656,7 +656,7 @@
       if (f.type === 'text') h += '<input type="text" value="' + esc(v || '') + '" data-in="qtext" data-k="' + f.id + '" aria-label="' + esc(f[Ls]) + '">';
       else if (f.type === 'number') h += '<label class="row"><input class="short wide" type="number" inputmode="decimal" value="' + esc(v == null ? '' : v) + '" data-in="qtext" data-k="' + f.id + '" aria-label="' + esc(f[Ls]) + '"><span class="muted">' + esc(f.unit || '') + '</span></label>';
       else if (f.type === 'radio') h += '<div class="chips">' + f.o.map(function (o) { return opt(o[Ls === 'fr' ? 2 : 1], v === o[0], false, 'qset', 'data-k="' + f.id + '" data-v="' + o[0] + '"'); }).join('') + '</div>';
-      else if (f.type === 'checks') h += '<div class="chips">' + f.o.map(function (o) { return opt(o[Ls === 'fr' ? 2 : 1], (v || []).indexOf(o[0]) >= 0, false, 'qtog', 'data-k="' + f.id + '" data-v="' + o[0] + '"'); }).join('') + '</div>';
+      else if (f.type === 'checks') h += '<div class="chips">' + f.o.map(function (o) { var ix = (v || []).indexOf(o[0]); return opt((f.ranked && ix >= 0 ? (ix + 1) + '. ' : '') + o[Ls === 'fr' ? 2 : 1], ix >= 0, false, 'qtog', 'data-k="' + f.id + '" data-v="' + o[0] + '"' + (f.max ? ' data-max="' + f.max + '"' : '')); }).join('') + '</div>';
       else if (f.type === 'yn') h += '<div class="opts">' + opt(t('no'), v === 'no', false, 'qset', 'data-k="' + f.id + '" data-v="no"') + opt(t('yes'), v === 'yes', false, 'qset', 'data-k="' + f.id + '" data-v="yes"') + '</div>';
       else if (f.type === 'scale') h += '<div class="grid11">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return opt(String(n), +v === n && v !== '' && v != null, false, 'qset', 'data-k="' + f.id + '" data-v="' + n + '"'); }).join('') + '</div>';
       else if (f.type === 'days') h += '<div class="grid7">' + ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(function (d, i) { return opt(t('days')[i], (v || []).indexOf(d) >= 0, false, 'qtog', 'data-k="' + f.id + '" data-v="' + d + '"'); }).join('') + '</div>';
@@ -672,7 +672,7 @@
     d.track = 'plan'; d.batTime = a.blockTime || d.batTime || '08:00'; d.diet = d.diet || {};
     var map = { vegetarian: 'vegetarian', vegan: 'vegan', pescatarian: 'pescatarian', halal: 'nopork', kosher: 'nopork' }; if (map[a.diet]) d.diet[map[a.diet]] = true;
     (a.allergy || []).forEach(function (x) { var m2 = { nut: 'nutallergy', fish: 'fishallergy', gluten: 'glutenfree', dairy: 'nodairy' }[x]; if (m2) d.diet[m2] = true; });
-    if (a.goal === 'fat') d.goal = 'lose'; else if (a.goal === 'muscle') d.goal = d.goal || 'keep';
+    if ((a.goals || []).indexOf('fat') >= 0) d.goal = 'lose'; else d.goal = d.goal || 'keep';
     return d;
   }
   function viewBlock() {
@@ -695,6 +695,7 @@
   function planTodayCard() {
     var td = today(), wo = planDay(td), lg = (S.plan || {})[td] || {}, BAT = W.WP.BAT_BLOCK;
     var h = '<div class="row"><h2>' + esc(t('myPlanToday')) + '</h2><span class="muted small">' + esc(wo.label) + '</span></div>';
+    if (S.genPlan && S.genPlan.summary && S.genPlan.summary.goals) { var GL = {}; W.Q[1].f[0].o.forEach(function (o) { GL[o[0]] = o[L() === 'fr' ? 2 : 1]; }); h += '<p class="small muted">' + esc(t('builtFor')) + ' ' + esc(S.genPlan.summary.goals.map(function (g2, i) { return (i + 1) + '. ' + GL[g2]; }).join(' · ')) + '</p>'; }
     if (W.WP.safety) h += '<div class="tip">' + esc(t('planSafety')) + '</div>';
     h += '<section class="card bat"><div class="row"><div class="grow"><div class="lab warn">' + esc((S.setup.batTime || '08:00') + ' · ' + t('blockTitle')) + '</div><div class="small">' + esc((W.WP.BLOCK || []).map(function (x) { return x.name; }).join(' · ')) + '</div></div>' +
       (lg.bat ? '<span class="accent strong small">✓ ' + esc(t('done')) + '</span>' : '<button class="pill" data-a="go" data-to="block">▶ ' + esc(t('start')) + '</button>') + '</div></section>';
@@ -928,7 +929,7 @@
       day(addDays(today(), -1)).food = f; save(); UI.fd = null; UI.fdEdit = false; rerender();
     },
     qset: function (d) { ans()[d.k] = d.v; save(); rerender(); },
-    qtog: function (d) { var a = ans(); a[d.k] = a[d.k] || []; var i = a[d.k].indexOf(d.v); if (i >= 0) a[d.k].splice(i, 1); else a[d.k].push(d.v); save(); rerender(); },
+    qtog: function (d) { var a = ans(); a[d.k] = a[d.k] || []; var i = a[d.k].indexOf(d.v); if (i >= 0) a[d.k].splice(i, 1); else { if (d.max && a[d.k].length >= +d.max) a[d.k].shift(); a[d.k].push(d.v); } save(); rerender(); },
     qNext: function () {
       if (!qValid()) { UI.qBad = true; return rerender(); }
       UI.qBad = false;

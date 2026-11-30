@@ -14,8 +14,8 @@
       { id: 'height', type: 'number', unit: 'cm', req: 1, en: 'Height', fr: 'Taille' },
       { id: 'weight', type: 'number', unit: 'kg', req: 1, en: 'Weight', fr: 'Poids' },
       { id: 'work', type: 'radio', o: [['desk', 'Desk most of the day', 'Assis la plupart du temps'], ['mixed', 'Mixed sitting and moving', 'Entre assis et en mouvement'], ['feet', 'On my feet most of the day', 'Debout la plupart du temps'], ['physical', 'Physical work', 'Travail physique']], en: 'Your working day', fr: 'Votre journée de travail' }] },
-    { id: 'goals', en: ['Your goal', 'One main goal keeps the plan focused.'], fr: ['Votre objectif', 'Un objectif principal garde le plan clair.'], f: [
-      { id: 'goal', type: 'radio', req: 1, o: [['fat', 'Lose fat', 'Perdre du gras'], ['muscle', 'Build muscle', 'Prendre du muscle'], ['strength', 'Get stronger', 'Devenir plus fort'], ['posture', 'Fix posture and imbalances', 'Corriger posture et déséquilibres'], ['pain', 'Reduce pain', 'Réduire la douleur'], ['fitness', 'Improve fitness and stamina', 'Améliorer endurance et forme'], ['health', 'General health', 'Santé générale']], en: 'Main goal', fr: 'Objectif principal' },
+    { id: 'goals', en: ['Your goals', 'Most people want a mix: the plan balances them.'], fr: ['Vos objectifs', 'La plupart des gens veulent un mélange : le plan les équilibre.'], f: [
+      { id: 'goals', type: 'checks', max: 3, ranked: 1, req: 1, h: ['Pick up to 3, in order of importance. The plan blends them.', 'Choisissez-en jusqu\'à 3, par ordre d\'importance. Le plan les combine.'], o: [['fat', 'Lose fat', 'Perdre du gras'], ['muscle', 'Build muscle', 'Prendre du muscle'], ['strength', 'Get stronger', 'Devenir plus fort'], ['posture', 'Fix posture and imbalances', 'Corriger posture et déséquilibres'], ['pain', 'Reduce pain', 'Réduire la douleur'], ['fitness', 'Improve fitness and stamina', 'Améliorer endurance et forme'], ['health', 'General health', 'Santé générale']], en: 'Your goals', fr: 'Vos objectifs' },
       { id: 'success', type: 'text', en: 'What would feel like success in 8 weeks?', fr: 'Qu\'est-ce qui serait une réussite dans 8 semaines ?', h: ['e.g. walk 30 minutes without back pain', 'ex. marcher 30 minutes sans mal de dos'] }] },
     { id: 'safety', en: ['Health check', 'A "yes" doesn\'t stop the plan: it keeps it gentle and means checking with a doctor first.'], fr: ['Bilan santé', 'Un « oui » n\'arrête pas le plan : il le garde doux et signifie consulter un médecin d\'abord.'], f: [
       { id: 'q1', type: 'yn', req: 1, en: 'Has a doctor said you have a heart condition, or should only do activity they recommend?', fr: 'Un médecin vous a-t-il dit que vous aviez un problème cardiaque, ou de ne faire que l\'activité qu\'il recommande ?' },
@@ -99,9 +99,14 @@
     if (areas.indexOf('knee') >= 0 && avoid.indexOf('squat') < 0) avoid.push('squat');
     if (areas.indexOf('lower') >= 0 && avoid.indexOf('hinge') < 0) avoid.push('hinge');
     if (safety) avoid = avoid.filter(function (x) { return x !== 'run'; });
-    var goal = a.goal || 'health';
-    var scheme = { fat: ['3', '12–15', '45 s'], fitness: ['3', '12–15', '45 s'], muscle: ['3–4', '8–12', '60–90 s'], strength: ['4', '5–8', '90–120 s'], posture: ['3', '10–12', '60 s'], pain: ['2–3', '10–12', '60 s'], health: ['3', '10–12', '60 s'] }[goal];
-    var sets = scheme[0]; if (lvl === 0 || lowRecovery) sets = '2';
+    var goals = (a.goals && a.goals.length ? a.goals : [a.goal || 'health']).slice(0, 3), G = function (k) { return goals.indexOf(k) >= 0; };
+    var goal = goals[0];
+    // main lifts follow the strength/muscle goal if chosen; accessories follow fat/fitness; correctives always present
+    var main = G('strength') && goals.indexOf('strength') <= (goals.indexOf('muscle') < 0 ? 9 : goals.indexOf('muscle')) ? ['4', '5–8', '90–120 s'] : G('muscle') ? ['3–4', '8–12', '60–90 s'] : ['3', '10–12', '60 s'];
+    var acc = (G('fat') || G('fitness')) ? ['3', '12–15', '45 s'] : (G('posture') || G('pain')) ? ['2–3', '10–12', '60 s'] : ['3', '10–12', '60 s'];
+    var scheme = main, sets = main[0], aSets = acc[0];
+    if (lvl === 0 || lowRecovery) { sets = '2'; aSets = '2'; }
+    var MAIN_PATS = { squat: 1, hinge: 1, push: 1, pull: 1, press: 1 };
 
     // ladders
     var ladders = {};
@@ -123,7 +128,8 @@
     }
     function exItem(id, slot) {
       var L = W.LIB[id], uni = L.u, d = DOSE[id];
-      var o = { id: id, name: L.n, setsLabel: d || (sets + ' × ' + scheme[1]), repsLabel: '', rest: scheme[2], tempo: '2-1-2', breathe: 'exhale on the effort', tip: L.p, bodyweight: !L.e.filter(function (x) { return x !== 'bands' && x !== 'bench' && x !== 'pull-up bar'; }).length, timed: !!TIMED[id] };
+      var isMain = MAIN_PATS[slot], sc = isMain ? main : acc;
+      var o = { id: id, name: L.n, setsLabel: d || ((isMain ? sets : aSets) + ' × ' + sc[1]), repsLabel: '', rest: sc[2], tempo: '2-1-2', breathe: 'exhale on the effort', tip: L.p, bodyweight: !L.e.filter(function (x) { return x !== 'bands' && x !== 'bench' && x !== 'pull-up bar'; }).length, timed: !!TIMED[id] };
       if (uni && side) { o.asymmetric = true; o.side = { en: '+1 set on the ' + side + ' side (the side you said feels different).', fr: '+1 série côté ' + (side === 'left' ? 'gauche' : 'droit') + ' (le côté que vous trouvez différent).' }; }
       return o;
     }
@@ -142,7 +148,10 @@
     var order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     days.sort(function (x, y) { return order.indexOf(x) - order.indexOf(y); });
     var D = days.length, mins = Math.max(15, +a.mins || 30);
-    var nStr = D >= 5 ? 3 : D >= 3 ? 2 : D; if (goal === 'fitness' && D >= 3) nStr = Math.max(1, nStr - 1);
+    var nStr = D >= 5 ? 3 : D >= 3 ? 2 : D;
+    if (goal === 'fitness' && !G('muscle') && !G('strength') && D >= 3) nStr = Math.max(1, nStr - 1);
+    if ((G('muscle') || G('strength')) && D >= 4) nStr = Math.min(3, Math.max(nStr, D >= 4 ? 3 : 2));
+    var maxCardio = (G('fat') || G('fitness')) ? 3 : 2;
     var strDays = [];
     // spread strength days
     var step = D / nStr; for (var i = 0; i < nStr; i++) strDays.push(days[Math.floor(i * step)]);
@@ -159,7 +168,7 @@
         if (exs.length >= nEx) return;
         var e = slotEx(p, p === 'press' ? 'push' : p === 'carry' ? 'core' : p === 'rear' ? 'pull' : null); if (e) exs.push(e);
       });
-      WORKOUTS[letters[s]] = { name: names, focus: { en: 'Time cap: ' + mins + ' min including the warm-up.', fr: 'Durée max : ' + mins + ' min échauffement compris.' }, warmup: warm.slice(0, 2).filter(function (x) { return has(eq, x[0]); }).map(function (x) { return { name: nameOf(x[0]), dur: x[1], note: W.LIB[x[0]].p }; }), exercises: exs, idx: s };
+      WORKOUTS[letters[s]] = { name: names, focus: { en: 'Time cap: ' + mins + ' min including the warm-up.', fr: 'Durée max : ' + mins + ' min échauffement compris.' }, warmup: warm.filter(function (x) { return has(eq, x[0]); }).slice(0, (G('posture') || G('pain')) ? 3 : 2).map(function (x) { return { name: nameOf(x[0]), dur: x[1], note: W.LIB[x[0]].p }; }), exercises: exs, idx: s };
     }
     // any ladder not yet placed goes into session A (or B)
     Object.keys(ladders).forEach(function (k) {
@@ -174,7 +183,7 @@
     strDays.forEach(function (d, i) { WO[dn[d]] = { type: 'strength', session: letters[i], label: names, note: { en: 'About ' + mins + ' min.', fr: 'Environ ' + mins + ' min.' } }; });
     var nCardio = 0;
     other.forEach(function (d) {
-      if (nCardio < 3) { nCardio++; WO[dn[d]] = { type: 'mobility', walk: true, label: { en: 'cardio · Japanese walk', fr: 'cardio · marche japonaise' }, note: { en: Math.min(40, mins) + ' min' + (safety ? ', at a comfortable pace' : ''), fr: Math.min(40, mins) + ' min' + (safety ? ', à allure confortable' : '') } }; }
+      if (nCardio < maxCardio) { nCardio++; WO[dn[d]] = { type: 'mobility', walk: true, label: { en: 'cardio · Japanese walk', fr: 'cardio · marche japonaise' }, note: { en: Math.min(40, mins) + ' min' + (safety ? ', at a comfortable pace' : ''), fr: Math.min(40, mins) + ' min' + (safety ? ', à allure confortable' : '') } }; }
       else WO[dn[d]] = { type: 'mobility', label: { en: 'mobility and corrective', fr: 'mobilité et correctif' }, note: { en: 'Longer corrective session, about 20 min.', fr: 'Séance corrective plus longue, environ 20 min.' } };
     });
 
@@ -188,7 +197,7 @@
       v: 1, builtAt: new Date().toISOString(), safety: safety, lvl: lvl, side: side,
       WO_PLAN: WO, WORKOUTS: WORKOUTS, MOBILITY: mob, BLOCK: block, ladders: ladders,
       RUN_LADDER: ladders.run ? { ladder: ladders.run } : null,
-      summary: { goal: goal, days: days, mins: mins, nStr: nStr, nCardio: nCardio }
+      summary: { goal: goal, goals: goals, days: days, mins: mins, nStr: nStr, nCardio: nCardio }
     };
   };
   W.LADNAME_FR = { squat: 'échelle squat', hinge: 'échelle charnière de hanche', overhead: 'échelle bras au-dessus de la tête', run: 'échelle de course', single: 'échelle unipodale', rotate: 'échelle de rotation' };
