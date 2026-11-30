@@ -383,12 +383,12 @@
     return h + '<p class="tiny muted">' + esc(t('targetBasis', { k: TG.k, g: t('goal_' + TG.goal), pf: dec(TG.pf) })) + '</p></div>';
   }
   // ---------- food by category (portions), targets from the goal ----------
-  var CATROWS = ['veg', 'wg', 'starch', 'lean', 'ofish', 'red', 'plant', 'nuts', 'dairy', 'pp', 'poil', 'sfat'], LIMITS = ['proc', 'sug', 'upf', 'alc'];
+  var CATROWS = ['veg', 'avo', 'wg', 'starch', 'lean', 'ofish', 'red', 'plant', 'nuts', 'dairy', 'pp', 'poil', 'sfat', 'fsug'], LIMITS = ['proc', 'sug', 'upf', 'alc'];
   function cat(id) { if (!W._cm) { W._cm = {}; W.CATS.forEach(function (x) { W._cm[x.id] = x; }); } return W._cm[id]; }
   function blankFood() { return { c: {}, bad: {}, mv: false, o3: false, draft: true }; }
   function isSaved(f) { return !!(f && f.score != null && !f.draft); }
   function sumCats(f) {
-    var T = { k: 0, p: 0, c: 0, f: 0, sf: 0, fb: 0, fv: 0, wg: 0, leg: 0, fish: 0, red: 0, proc: 0, upf: 0, sug: 0, alc: 0 };
+    var T = { k: 0, p: 0, c: 0, f: 0, sf: 0, fb: 0, fv: 0, wg: 0, leg: 0, fish: 0, red: 0, proc: 0, upf: 0, sug: 0, alc: 0, fsug: 0 };
     var add = function (x, q) { if (!x || !q) return; ['k', 'p', 'c', 'f', 'sf', 'fb'].forEach(function (k) { T[k] += x[k] * q; }); Object.keys(x.t).forEach(function (k) { T[k] += x.t[k] * q; }); };
     CATROWS.forEach(function (k) { add(cat(k), (f.c || {})[k] || 0); });
     LIMITS.forEach(function (k) { if ((f.bad || {})[k]) add(cat(k), 1); });
@@ -402,12 +402,16 @@
       ['legumes', T.leg > 0 ? 10 : 0, 10],
       ['omega3', (T.fish > 0 || f.o3) ? 10 : 0, 10],
       ['fat', sat < 0.10 ? 10 : sat < 0.13 ? 3 : 0, 10],
-      ['drinks', T.sug > 0 ? 0 : 10, 10],
+      ['drinks', fsugPct(T) < 5 ? 10 : fsugPct(T) < 10 ? 5 : 0, 10],
       ['meat', T.proc > 0 ? 0 : (T.red >= 2 ? 0 : T.red >= 1 ? 5 : 10), 10],
       ['upf', (T.upf > 0 || T.proc > 0) ? 0 : 10, 10],
       ['alc', T.alc > 0 ? 5 : 10, 10]
     ];
   }
+  // free sugars as % of energy (WHO: under 10%, ideally under 5%); uses the energy target so a half-logged day isn't inflated
+  function energyRef() { var TG = targets(); return TG && TG.k ? TG.k : 2000; }
+  function fsugPct(T) { return T.fsug * 4 * 100 / Math.max(energyRef(), T.k || 0); }
+  function fsugTsp() { return Math.max(1, Math.floor(energyRef() * 0.05 / 4 / 5)); }
   // portion aims: fixed healthy-pattern amounts, then protein, starch and oil sized to the gram targets
   function catAims() {
     var TG = targets(), gt = su().sex === 'm' ? 90 : 75, a = { veg: 5, wg: Math.ceil(gt / 50), plant: 1, nuts: 1, dairy: 1 };
@@ -421,7 +425,7 @@
     return a;
   }
   function aimLabel(k, a) {
-    if (k === 'veg') return a.veg + '+'; if (k === 'ofish') return t('aimOfish'); if (k === 'red') return '≤1'; if (k === 'sfat') return '≤1'; if (k === 'pp') return t('aimPp');
+    if (k === 'veg') return a.veg + '+'; if (k === 'ofish') return t('aimOfish'); if (k === 'red') return '≤1'; if (k === 'sfat') return '≤1'; if (k === 'pp') return t('aimPp'); if (k === 'avo') return t('aimOpt'); if (k === 'fsug') return t('aimTsp', { n: fsugTsp() });
     return String(a[k]);
   }
   function catEditor(f, dkey) {
@@ -430,7 +434,6 @@
       if (k === 'lean' && diet().vegan) return false;
       if (k === 'red' && (noMeat || diet().pescatarian)) return false;
       if (k === 'ofish' && noFish) return false;
-      if (k === 'dairy' && (diet().vegan || diet().nodairy)) return false;
       if (k === 'nuts' && diet().nutallergy) return false;
       return true;
     });
@@ -438,7 +441,8 @@
       var c = (f.c || {})[k] || 0, lab = t('cat_' + k);
       return '<div class="prow"><div class="grow"><div class="strong small">' + esc(lab[0]) + '</div><div class="tiny muted">' + esc(lab[1]) + ' · ' + esc(t('aim', { v: aimLabel(k, a) })) + '</div></div>' +
         '<button class="round sm" aria-label="− ' + esc(lab[0]) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + k + '" data-v="-1">−</button><span class="cnt">' + c + '</span>' +
-        '<button class="round sm solid" aria-label="+ ' + esc(lab[0]) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + k + '" data-v="1">+</button></div>';
+        '<button class="round sm solid" aria-label="+ ' + esc(lab[0]) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + k + '" data-v="1">+</button></div>' +
+        (k === 'veg' ? '<div class="prow"><div class="grow"><div class="tiny muted">' + esc(t('smoothieNote')) + '</div></div>' + opt(t('lgTick'), !!f.lg, true, 'fsup2', 'data-d="' + dkey + '" data-k="lg"') + '</div>' : '');
     }).join('');
     var fo = f.fast || 'none';
     h += '<div class="lab">' + esc(t('fastLab')) + '</div><div class="chips">' + [['none', t('fastNone')], ['16:8', '16:8'], ['18:6', '18:6'], ['omad', t('fastOmad')], ['other', t('otherOpt')]].map(function (x) { return opt(x[1], fo === x[0], false, 'ffast', 'data-d="' + dkey + '" data-v="' + x[0] + '"'); }).join('') + '</div>' +
@@ -568,14 +572,14 @@
 
   // ---------- progress ----------
   function weekData(mon) {
-    var b = 0, vig = 0, fs = [], pr = [], mv = 0;
+    var b = 0, vig = 0, fs = [], pr = [], mv = 0, lg = 0;
     for (var i = 0; i < 7; i++) {
       var d = S.days[addDays(mon, i)]; if (!d) continue;
       (d.b || []).forEach(function (x) { if (x) { b++; if (x.talk >= 1) vig++; } });
-      if (isSaved(d.food)) { fs.push(d.food.score); pr.push(d.food.protein); if (d.food.mv) mv++; }
+      if (isSaved(d.food)) { fs.push(d.food.score); pr.push(d.food.protein); if (d.food.mv) mv++; if (d.food.lg) lg++; }
     }
     var avg = function (a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; };
-    return { b: b, vig: vig, vigPct: b ? Math.round(100 * vig / b) : null, food: avg(fs), prot: avg(pr), mv: mv, any: b || fs.length };
+    return { b: b, vig: vig, vigPct: b ? Math.round(100 * vig / b) : null, food: avg(fs), prot: avg(pr), mv: mv, lg: lg, any: b || fs.length };
   }
   function nextCheck() {
     if (!S.checks.length) return 0;
@@ -617,6 +621,7 @@
       [t('prot'), protTarget() + ' g / ' + t('perDay'), last7.prot == null ? '–' : Math.round(last7.prot) + ' g', last7.prot != null && last7.prot >= protTarget() * 0.9],
       [t('grains'), grainsTarget() + ' / ' + t('perDay'), '', null],
       [t('fv'), '400 g / ' + t('perDay'), '', null],
+      [t('lgRow'), '7 / ' + t('perWeek'), last7.lg, last7.lg >= 6],
       [t('foodScore'), '100', last7.food == null ? '–' : Math.round(last7.food), last7.food != null && last7.food >= 80],
       [t('burstsDone'), '21 / ' + t('perWeek'), last7.b, last7.b >= 21]
     ].map(function (r) { return '<div class="trow small"><span>' + esc(r[0]) + '</span><span class="right"><span class="muted">' + esc(t('targetWord')) + ' ' + esc(r[1]) + '</span>' + (r[2] !== '' ? ' · <strong class="' + (r[3] ? 'accent' : '') + '">' + esc(r[2]) + '</strong>' : '') + '</span></div>'; }).join('') +
