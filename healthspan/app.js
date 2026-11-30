@@ -1,0 +1,619 @@
+/* Healthspan v1: single-page app, all data stays in localStorage on the device. */
+(function () {
+  'use strict';
+  var KEY = 'healthspan.v1';
+  var W = window;
+
+  // ---------- state ----------
+  function blank() {
+    var fr = (navigator.language || '').toLowerCase().indexOf('fr') === 0;
+    return { v: 1, lang: fr ? 'fr' : 'en', setup: null, days: {}, checks: [], heart: { on: false, stage: 0, stageStart: null }, hs: {} };
+  }
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {}
+    return blank();
+  }
+  var S = load();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+  var UI = { tab: 'today', sub: null, introStep: 0, draft: null, sheet: null, fd: null, fdEdit: false, why: 2, bc: null, log: null, timer: null, toast: '' };
+
+  // ---------- helpers ----------
+  function L() { return S.lang; }
+  function t(k, vars) {
+    var s = (W.T[L()] && W.T[L()][k]); if (s == null) s = W.T.en[k]; if (s == null) return k;
+    if (vars) Object.keys(vars).forEach(function (v) { s = s.split('{' + v + '}').join(vars[v]); });
+    return s;
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ds(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parse(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return ds(d); }
+  function today() { return ds(new Date()); }
+  function monday(s) { var d = parse(s); var wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return ds(d); }
+  function weekday(s) { return (parse(s).getDay() + 6) % 7; }
+  function daysBetween(a, b) { return Math.round((parse(b) - parse(a)) / 86400000); }
+  function fmtDate(s) { var d = parse(s); return d.toLocaleDateString(L() === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short' }); }
+  function longDate(s) { var d = parse(s); return d.toLocaleDateString(L() === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  function ex(id) { for (var i = 0; i < W.EX.length; i++) if (W.EX[i].id === id) return W.EX[i]; return W.EX[0]; }
+  function exL(id) { return ex(id)[L()]; }
+  function diet() { return (S.setup && S.setup.diet) || {}; }
+  function allowed(item) {
+    var d = diet();
+    if (item.excl && item.excl.some(function (x) { return d[x]; })) return false;
+    if (item.only && !item.only.some(function (x) { return d[x]; })) return false;
+    return true;
+  }
+  function protTarget() { return Math.round(((S.setup && +S.setup.weight) || 70) * 1.2); }
+  function day(s) { if (!S.days[s]) S.days[s] = { b: [null, null, null], food: null }; return S.days[s]; }
+  function peekDay(s) { return S.days[s] || null; }
+
+  // ---------- food score (approximation of AHEI-2010's 11 components, scaled to 100) ----------
+  function foodScore(f) {
+    var p = f.prot || {}, b = f.bad || {};
+    var c = 0;
+    c += [0, 3, 6, 10][f.fv == null ? 0 : f.fv] * 2;               // vegetables + fruit
+    c += [0, 5, 10][f.grains == null ? 0 : f.grains];              // whole grains
+    c += ((p.beans || 0) + (p.nuts || 0)) > 0 ? 10 : 0;            // nuts, legumes
+    c += ((p.fish || 0) > 0 || f.o3) ? 10 : 0;                     // long-chain omega-3
+    c += [10, 3, 0][f.fat == null ? 1 : f.fat];                    // PUFA proxy: cooking fat
+    c += b.sugar ? 0 : 10;                                          // sugary drinks / juice
+    c += b.proc ? 0 : ((p.meat || 0) >= 2 ? 0 : (p.meat || 0) === 1 ? 5 : 10); // red/processed meat
+    c += b.upf ? 0 : 10;                                            // trans fat proxy
+    c += (b.upf || b.proc) ? 0 : 10;                                // sodium proxy
+    c += b.alc ? 5 : 10;                                            // alcohol
+    return Math.round(c / 110 * 100);
+  }
+  function protTotal(f) { var p = f.prot || {}; return W.PROT.reduce(function (s, x) { return s + (p[x.id] || 0) * x.g; }, 0); }
+
+  // ---------- heart program ----------
+  function stageObj() { return W.STAGES[S.heart.stage || 0]; }
+  function weekPlan(stage) { return W.STAGES[stage].week; }
+  function weekTarget(stage) { return weekPlan(stage).reduce(function (s, d) { return s + d.reduce(function (a, x) { return a + x[1]; }, 0); }, 0); }
+  function sessionsFor(dateStr) { return weekPlan(S.heart.stage || 0)[weekday(dateStr)]; }
+  function hsDay(s) { if (!S.hs[s]) S.hs[s] = {}; return S.hs[s]; }
+  function weekStats(mon, stage) {
+    var planned = 0, done = 0, minDone = 0;
+    for (var i = 0; i < 7; i++) {
+      var dstr = addDays(mon, i), plan = weekPlan(stage)[i], logged = S.hs[dstr] || {};
+      plan.forEach(function (x, j) { planned++; var r = logged[x[0] + j]; if (r) { done++; minDone += (+r.min || x[1]); } });
+    }
+    return { planned: planned, done: done, min: minDone, ratio: planned ? done / planned : 1 };
+  }
+  function maybeAdvance() {
+    if (!S.heart.on || !S.heart.stageStart) return;
+    var st = S.heart.stage || 0; if (st >= 3) return;
+    var thisMon = monday(today());
+    var weeks = Math.floor(daysBetween(S.heart.stageStart, thisMon) / 7);
+    if (weeks < W.STAGES[st].minWeeks) return;
+    var w1 = weekStats(addDays(thisMon, -7), st), w2 = weekStats(addDays(thisMon, -14), st);
+    if (w1.ratio >= 0.8 && w2.ratio >= 0.8) { S.heart.stage = st + 1; S.heart.stageStart = thisMon; save(); }
+  }
+
+  // ---------- small view helpers ----------
+  function opt(label, on, rec, action, data) {
+    var cls = 'opt' + (on ? ' on' : '') + (rec && !on ? ' rec' : '');
+    return '<button class="' + cls + '" aria-pressed="' + on + '" data-a="' + action + '" ' + data + '>' + esc(label) + '</button>';
+  }
+  function backLink(to, label) {
+    return '<button class="back" data-a="go" data-to="' + to + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' + esc(label) + '</button>';
+  }
+  function nav() {
+    var tabs = [['today', t('tabToday')], ['food', t('tabFood')], ['why', t('tabWhy')], ['progress', t('tabProgress')]];
+    return '<nav class="tabs" aria-label="Main">' + tabs.map(function (x) {
+      var on = !UI.sub && UI.tab === x[0];
+      return '<button class="tab' + (on ? ' on' : '') + '" data-a="tab" data-to="' + x[0] + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(x[1]) + '</button>';
+    }).join('') + '</nav>';
+  }
+  function bars(vals, max, goodAt, labels) {
+    if (!vals.some(function (v) { return v != null; })) return '<div class="muted small">' + esc(t('noData')) + '</div>';
+    return '<div class="bars">' + vals.map(function (v, i) {
+      var h = v == null ? 0 : Math.max(3, Math.round(64 * Math.min(v, max) / max));
+      var c = i === vals.length - 1 ? 'cur' : (v != null && v >= goodAt ? 'good' : 'low');
+      return '<div class="barcol"><div class="bv">' + (v == null ? '' : Math.round(v)) + '</div><div class="bar ' + c + '" style="height:' + h + 'px"></div><div class="bl">' + esc(labels[i]) + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function stepper(action, key, value, label) {
+    return '<div class="stepper"><button class="round" aria-label="−" data-a="' + action + '" data-k="' + key + '" data-d="-1">−</button>' +
+      '<div class="sv"><div class="big">' + esc(value) + '</div>' + (label ? '<div class="small muted">' + esc(label) + '</div>' : '') + '</div>' +
+      '<button class="round" aria-label="+" data-a="' + action + '" data-k="' + key + '" data-d="1">+</button></div>';
+  }
+
+  // ---------- intro + setup ----------
+  function defaultDraft() {
+    var s = S.setup;
+    return s ? JSON.parse(JSON.stringify(s)) : { times: ['08:30', '12:45', '17:30'], ex: ['stairs', 'squats', 'uphill'], weight: 70, diet: {}, heart: false };
+  }
+  function viewIntro() {
+    var c = W.INTRO[L()][UI.introStep];
+    return '<main class="screen">' + langSwitch() +
+      '<div class="introcard"><div class="kicker">' + (UI.introStep + 1) + ' / 3</div><h1>' + esc(c[0]) + '</h1><p>' + esc(c[1]) + '</p>' +
+      '<div class="dots">' + [0, 1, 2].map(function (i) { return '<span class="' + (i === UI.introStep ? 'on' : '') + '"></span>'; }).join('') + '</div>' +
+      '<button class="primary light" data-a="introNext">' + esc(UI.introStep < 2 ? t('introBtnNext') : t('introBtnStart')) + '</button></div>' +
+      '<p class="muted small center">' + esc(t('disclaimer')) + '</p></main>';
+  }
+  function langSwitch() {
+    return '<div class="lang" role="group" aria-label="' + esc(t('setLang')) + '">' +
+      ['en', 'fr'].map(function (l) { return '<button class="' + (L() === l ? 'on' : '') + '" aria-pressed="' + (L() === l) + '" data-a="lang" data-l="' + l + '">' + l.toUpperCase() + '</button>'; }).join('') + '</div>';
+  }
+  function viewSetup(isSettings) {
+    var d = UI.draft;
+    var exOpts = function (sel) {
+      var g = function (imp, lab) {
+        return '<optgroup label="' + esc(lab) + '">' + W.EX.filter(function (e) { return e.impact === imp; }).map(function (e) {
+          return '<option value="' + e.id + '"' + (e.id === sel ? ' selected' : '') + '>' + esc(e[L()][0]) + '</option>';
+        }).join('') + '</optgroup>';
+      };
+      return g('low', t('lowImpact')) + g('high', t('highImpact'));
+    };
+    var html = '<main class="screen">' + (isSettings ? backLink('settings', t('settings')) : langSwitch()) +
+      '<h1>' + esc(t('setupTitle')) + '</h1><p class="muted">' + esc(t('setupSub')) + '</p>' +
+      '<section class="card"><h2>' + esc(t('burstsTitle')) + '</h2><div class="note">' + t('vigorousBox') + '</div>' +
+      [0, 1, 2].map(function (i) {
+        return '<div class="slot"><label>' + esc(t('burst')) + ' ' + (i + 1) + '<input type="time" value="' + esc(d.times[i]) + '" data-in="time" data-i="' + i + '"></label>' +
+          '<label>' + esc(t('exercise')) + '<select data-in="ex" data-i="' + i + '">' + exOpts(d.ex[i]) + '</select></label>' +
+          '<div class="small muted how">' + esc(exL(d.ex[i])[1]) + '</div></div>';
+      }).join('') + '<div class="small muted">' + esc(t('jointHint')) + '</div></section>' +
+      '<section class="card"><h2>' + esc(t('foodSetupTitle')) + '</h2>' +
+      '<label class="row">' + esc(t('weight')) + '<span><input type="number" inputmode="decimal" min="30" max="250" value="' + esc(d.weight) + '" data-in="weight" class="short"> kg</span></label>' +
+      '<div class="accent small strong" id="ptarget">' + esc(t('proteinTarget', { g: Math.round((+d.weight || 0) * 1.2) })) + '</div>' +
+      '<div class="strong">' + esc(t('dietQ')) + '</div><div class="chips">' +
+      W.DIETS.map(function (x) { return opt(x[L()], !!d.diet[x.id], false, 'diet', 'data-k="' + x.id + '"'); }).join('') +
+      '</div><div class="small muted">' + esc(t('dietHint')) + '</div></section>' +
+      '<section class="card"><div class="row"><h2>' + esc(t('heartOptTitle')) + '</h2>' +
+      '<button class="toggle' + (d.heart ? ' on' : '') + '" aria-pressed="' + !!d.heart + '" data-a="heartToggle">' + esc(d.heart ? t('on') : t('off')) + '</button></div>' +
+      '<p class="small muted">' + esc(t('heartOptBody')) + '</p></section>' +
+      '<button class="primary" data-a="saveSetup">' + esc(isSettings ? t('saveChanges') : t('startPlan')) + '</button></main>';
+    return html;
+  }
+
+  // ---------- today ----------
+  function lastResult(exId, beforeDate) {
+    var keys = Object.keys(S.days).filter(function (k) { return k <= beforeDate; }).sort().reverse();
+    for (var i = 0; i < keys.length; i++) {
+      var b = S.days[keys[i]].b || [];
+      for (var j = 0; j < b.length; j++) if (b[j] && b[j].ex === exId && b[j].n != null && !(keys[i] === today() && UI.sheet && UI.sheet.i === j)) return b[j].n;
+    }
+    return null;
+  }
+  function viewToday() {
+    var td = today(), dd = peekDay(td) || { b: [] }, su = S.setup;
+    var doneN = [0, 1, 2].filter(function (i) { return dd.b && dd.b[i]; }).length;
+    var h = '<main class="screen"><div class="row top"><div><div class="muted small">' + esc(longDate(td)) + '</div><h1>' + esc(t('tabToday')) + '</h1></div>' +
+      '<button class="iconbtn" aria-label="' + esc(t('settings')) + '" data-a="go" data-to="settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>';
+    if (UI.toast) h += '<div class="toast" role="status">' + esc(UI.toast) + '</div>';
+    h += '<div class="row"><h2>' + esc(t('burstsToday')) + '</h2><span class="muted small nowrap">' + esc(t('ofBursts', { n: doneN })) + '</span></div><p class="muted small">' + esc(t('todayVigorous')) + '</p>';
+    [0, 1, 2].forEach(function (i) {
+      var e = exL(su.ex[i]), rec = dd.b && dd.b[i];
+      h += '<section class="card burst' + (rec ? ' isdone' : '') + '"><div class="row"><div class="time">' + esc(su.times[i]) + '</div><div class="grow"><div class="strong">' + esc(e[0]) + '</div><div class="small muted">' + esc(ex(su.ex[i]).impact === 'low' ? t('lowImpact') : t('highImpact')) + '</div></div>' +
+        (rec ? '<span class="accent strong small">✓ ' + esc(t('done')) + (rec.n != null && e[3] ? ' · ' + esc(rec.n + ' ' + e[3]) : '') + '</span><button class="link small" data-a="openBurst" data-i="' + i + '">' + esc(t('edit')) + '</button>'
+          : '<button class="pill" data-a="openBurst" data-i="' + i + '">' + esc(t('done')) + '</button>') +
+        '</div><p class="small">' + esc(e[1]) + '</p><button class="link small" data-a="whyCard" data-i="2">' + esc(t('whyWorks')) + '</button></section>';
+    });
+    if (S.heart.on) h += viewHeartToday();
+    h += viewFoodCheck();
+    h += '<div class="tip">' + esc(t('sweetTip')) + '</div></main>';
+    return h;
+  }
+  function viewHeartToday() {
+    var td = today(), plan = sessionsFor(td), logged = S.hs[td] || {};
+    var h = '<section class="card"><div class="row"><h2>' + esc(t('heartToday')) + '</h2><button class="link small" data-a="go" data-to="heart">' + esc(t('phase', { n: (S.heart.stage || 0) + 1 })) + ' →</button></div>';
+    if (!plan.length) return h + '<p class="small muted">' + esc(t('heartRest')) + '</p></section>';
+    plan.forEach(function (x, j) {
+      var r = logged[x[0] + j];
+      h += '<div class="sess"><div class="grow"><div class="strong">' + esc(t('sess')[x[0]]) + ' · ' + x[1] + ' min</div><div class="small muted">' + esc(t('sessHow')[x[0]]) + '</div></div>' +
+        (r ? '<span class="accent strong small">✓</span>' : '<button class="pill" data-a="openLog" data-d="' + td + '" data-k="' + x[0] + '" data-j="' + j + '">' + esc(t('sessionLog')) + '</button>') + '</div>';
+      if (x[0] === 'int' && !r) h += '<button class="secondary" data-a="go" data-to="timer">' + esc(t('openTimer')) + '</button>';
+    });
+    return h + '</section>';
+  }
+
+  // ---------- yesterday's food ----------
+  function freshFood() { return { fv: null, greens: null, grains: null, prot: {}, fat: null, bad: {}, mv: false, o3: false }; }
+  function viewFoodCheck() {
+    var y = addDays(today(), -1), saved = peekDay(y) && peekDay(y).food;
+    var h = '<section class="card"><div class="row"><h2>' + esc(t('yFood')) + '</h2><button class="link small" data-a="tab" data-to="food">' + esc(t('foodGuideLink')) + '</button></div>';
+    if (saved && !UI.fdEdit) {
+      return h + '<div class="savedline">' + esc(t('foodSaved', { s: saved.score, p: saved.protein })) + '</div><button class="secondary" data-a="editFood">' + esc(t('editYesterday')) + '</button></section>';
+    }
+    if (!UI.fd) UI.fd = saved ? JSON.parse(JSON.stringify(saved)) : freshFood();
+    var f = UI.fd;
+    var q = function (label, key, opts, rec, goal) {
+      return '<div class="q"><div class="row"><span class="strong small">' + esc(label) + '</span><span class="accent small strong nowrap">' + esc(t('aim', { v: goal })) + '</span></div><div class="opts">' +
+        opts.map(function (o, i) { return opt(o, f[key] === i, i === rec, 'fset', 'data-k="' + key + '" data-v="' + i + '"'); }).join('') + '</div></div>';
+    };
+    h += '<div class="legend small muted"><span class="sw"></span>' + esc(t('recLegend')) + '</div>';
+    h += '<div class="lab">' + esc(t('plants')) + '</div>';
+    h += q(t('fv') + ' (' + t('handful') + ')', 'fv', ['<100 g', '100–250 g', '250–400 g', '400 g+'], 3, '400 g+');
+    h += q(t('greensQ'), 'greens', [t('yes'), t('no')], 0, t('yes'));
+    h += q(t('grains'), 'grains', [t('none'), '<75 g', '75 g+'], 2, '75 g+');
+    var tot = protTotal(f), tgt = protTarget();
+    h += '<div class="row lab"><span>' + esc(t('protein')) + '</span><span class="nt ' + (tot >= tgt ? 'accent' : '') + ' strong">' + esc(t('proteinOf', { g: tot, t: tgt })) + '</span></div>' +
+      '<div class="meter"><div style="width:' + Math.min(100, Math.round(100 * tot / tgt)) + '%"></div></div><p class="small muted">' + esc(t('proteinHint')) + '</p>';
+    W.PROT.filter(allowed).forEach(function (p) {
+      var c = f.prot[p.id] || 0, n = p[L()];
+      h += '<div class="prow"><div class="grow"><div class="strong small">' + esc(n[0]) + '</div><div class="small muted">' + esc(t('portionLine', { p: n[1], g: p.g })) + '</div></div>' +
+        '<button class="round sm" aria-label="− ' + esc(n[0]) + '" data-a="prot" data-k="' + p.id + '" data-d="-1">−</button><span class="cnt">' + c + '</span>' +
+        '<button class="round sm solid" aria-label="+ ' + esc(n[0]) + '" data-a="prot" data-k="' + p.id + '" data-d="1">+</button></div>';
+    });
+    h += q(t('cooked'), 'fat', [t('fat0'), t('fat1'), t('fat2')], 0, t('aimPlantOil'));
+    h += '<div class="row lab"><span>' + esc(t('limitQ')) + '</span><span class="accent nt">' + esc(t('aim', { v: t('aimNone') })) + '</span></div><div class="grid2">' +
+      ['sugar', 'proc', 'upf', 'alc'].filter(function (k) { return !(k === 'proc' && (diet().vegetarian || diet().vegan || diet().pescatarian)); }).map(function (k) {
+        var on = !!f.bad[k]; return '<button class="opt' + (on ? ' bad' : '') + '" aria-pressed="' + on + '" data-a="fbad" data-k="' + k + '">' + esc(t('bad_' + k)) + '</button>';
+      }).join('') + '</div>';
+    h += '<div class="row lab"><span>' + esc(t('supps')) + '</span><span class="accent nt">' + esc(t('aim', { v: t('aimDaily') })) + '</span></div><div class="grid2">' +
+      ['mv', 'o3'].map(function (k) { return opt(t(k), !!f[k], true, 'fsup', 'data-k="' + k + '"'); }).join('') + '</div>';
+    h += '<button class="primary" data-a="saveFood">' + esc(t('saveYesterday')) + '</button></section>';
+    return h;
+  }
+
+  // ---------- burst sheet ----------
+  function viewBurstSheet() {
+    var s = UI.sheet, e = exL(S.setup.ex[s.i]), last = lastResult(S.setup.ex[s.i], today());
+    var notes = [t('talkNote0'), t('talkNote1'), t('talkNote2')];
+    return '<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(e[0]) + '">' +
+      '<div class="row"><div><div class="muted small">' + esc(t('burst')) + ' ' + (s.i + 1) + ' / 3</div><h2 class="h2big">' + esc(e[0]) + '</h2></div><button class="round" aria-label="' + esc(t('close')) + '" data-a="closeSheet">×</button></div>' +
+      '<section class="card"><div class="strong">' + esc(t('sheetTalkQ')) + '</div>' +
+      [t('talk0'), t('talk1'), t('talk2')].map(function (x, i) { return '<button class="opt wide' + (s.talk === i ? ' on' : '') + '" aria-pressed="' + (s.talk === i) + '" data-a="talk" data-v="' + i + '">' + esc(x) + '</button>'; }).join('') +
+      (s.talk != null ? '<p class="small muted">' + esc(notes[s.talk]) + '</p>' : '') + '</section>' +
+      (e[2] ? '<section class="card"><div class="strong">' + esc(e[2]) + '</div>' + stepper('rep', 'n', s.n, '') +
+        '<p class="small muted">' + (last != null ? esc(t('lastTime', { v: last + ' ' + e[3] })) + ' ' : '') + esc(t('optionalCount')) + '</p></section>' : '') +
+      '<button class="primary" data-a="saveBurst">' + esc(t('saveBack')) + '</button></div></div>';
+  }
+
+  // ---------- food guide ----------
+  function viewFood() {
+    var d = diet(), names = W.DIETS.filter(function (x) { return d[x.id]; }).map(function (x) { return x[L()]; });
+    var noFish = d.vegetarian || d.vegan || d.fishallergy;
+    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('foodTitle')) + '</h1><p class="muted small">' + esc(t('foodIntro')) + ' ' + esc(t('showingFor', { d: names.length ? names.join(', ') : t('noRestrictions') })) + '</p>';
+    h += '<section class="card hero"><div class="lab light">' + esc(t('targets')) + '</div><div class="grid2">' +
+      W.TARGETS[L()].map(function (x) {
+        var a = x[0].replace('{p}', protTarget()).replace('{fish}', noFish ? '1.6–2 g' : '200–300 g');
+        var b = x[1].replace('{w}', (S.setup && S.setup.weight) || 70).replace('{fishLabel}', noFish ? (L() === 'fr' ? 'EPA+DHA par jour (huile d\'algue)' : 'EPA+DHA a day (algae oil)') : (L() === 'fr' ? 'poisson gras par semaine' : 'fatty fish a week'));
+        if (x[1].indexOf('processed') >= 0 || x[1].indexOf('charcuterie') >= 0) { if (d.vegetarian || d.vegan || d.pescatarian) b = L() === 'fr' ? 'boissons sucrées' : 'sugary drinks'; }
+        return '<div class="target"><div class="tv">' + esc(a) + '</div><div class="small">' + esc(b) + '</div></div>';
+      }).join('') + '</div></section>';
+    h += '<section class="card rec"><div class="lab accent">' + esc(t('eatMore')) + '</div>' + W.MORE.filter(allowed).map(function (m) {
+      var x = m[L()], exTxt = (d.glutenfree && m.gf) ? m.gf[L()] : x[2];
+      return '<div class="item"><div class="row"><span class="strong">' + esc(x[0]) + '</span><span class="tag">' + esc(x[1]) + '</span></div><div class="small muted">' + esc(exTxt) + '</div><div class="small">' + esc(x[3]) + '</div></div>';
+    }).join('') + '</section>';
+    h += '<section class="card"><div class="lab accent">' + esc(t('protTable')) + '</div><p class="small">' + esc(t('protTableIntro', { t: protTarget() })) + '</p>' +
+      W.PROT_TABLE.filter(allowed).map(function (p) { return '<div class="trow"><span>' + esc(p[L()]) + '</span><span class="strong">' + esc(L() === 'fr' ? p.g.replace('.', ',') : p.g) + '</span></div>'; }).join('') +
+      '<p class="tiny muted">' + esc(t('protSource')) + '</p></section>';
+    h += '<section class="card"><div class="lab warn">' + esc(t('limitTitle')) + '</div>' + W.LESS.filter(allowed).map(function (m) {
+      var x = m[L()]; return '<div class="item"><div class="row"><span class="strong small">' + esc(x[0]) + '</span><span class="warn small strong right">' + esc(x[1]) + '</span></div><div class="small">' + esc(x[2]) + '</div></div>';
+    }).join('') + '</section>';
+    h += '<section class="card dark"><div class="lab mint">' + esc(t('gapsTitle')) + '</div>' + W.GAPS[L()].map(function (g) { return '<p><strong>' + esc(g[0]) + '</strong> <span class="soft">' + esc(g[1]) + '</span></p>'; }).join('') + '</section>';
+    h += '<section class="card"><div class="lab">' + esc(t('plateTitle')) + '</div><p class="small">' + esc(t('plateIntro')) + '</p>' +
+      [[t('carb'), 45, 65], [t('fat'), 20, 35], [t('prot'), 10, 35]].map(function (m) {
+        return '<div class="macro"><div class="row small"><span class="strong">' + esc(m[0]) + '</span><span class="strong">' + m[1] + '–' + m[2] + ' %</span></div><div class="range"><div style="left:' + m[1] + '%;width:' + (m[2] - m[1]) + '%"></div></div></div>';
+      }).join('') + '<p class="small">' + esc(t('plateFats')) + '</p><p class="small muted">' + esc(t('plateYou')) + '</p><p class="tiny muted">' + esc(t('plateSrc')) + '</p></section>';
+    h += '<p class="tiny muted">' + esc(t('disclaimer')) + '</p></main>';
+    return h;
+  }
+
+  // ---------- why ----------
+  function viewWhy() {
+    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('whyTitle')) + '</h1><p class="muted small">' + esc(t('whySub')) + '</p>';
+    W.WHY[L()].forEach(function (c, i) {
+      var open = UI.why === i;
+      h += '<section class="card acc' + (open ? ' open' : '') + '" id="why' + i + '"><button class="acch" aria-expanded="' + open + '" data-a="why" data-i="' + i + '"><span class="num">' + (i + 1) + '</span><span class="grow strong">' + esc(c[0]) + '</span><span aria-hidden="true">' + (open ? '−' : '+') + '</span></button>';
+      if (open) h += '<div class="accb"><div class="lab">' + esc(t('sci')) + '</div><p class="small">' + esc(c[1]) + '</p><div class="lab">' + esc(t('means')) + '</div><p>' + esc(c[2]) + '</p><div class="todo"><div class="lab accent">' + esc(t('todo')) + '</div><p class="strong">' + esc(c[3]) + '</p></div></div>';
+      h += '</section>';
+    });
+    return h + '<p class="tiny muted">' + esc(t('disclaimer')) + '</p></main>';
+  }
+
+  // ---------- progress ----------
+  function weekData(mon) {
+    var b = 0, vig = 0, fs = [], pr = [], mv = 0;
+    for (var i = 0; i < 7; i++) {
+      var d = S.days[addDays(mon, i)]; if (!d) continue;
+      (d.b || []).forEach(function (x) { if (x) { b++; if (x.talk >= 1) vig++; } });
+      if (d.food) { fs.push(d.food.score); pr.push(d.food.protein); if (d.food.mv) mv++; }
+    }
+    var avg = function (a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; };
+    return { b: b, vig: vig, vigPct: b ? Math.round(100 * vig / b) : null, food: avg(fs), prot: avg(pr), mv: mv, any: b || fs.length };
+  }
+  function nextCheck() {
+    if (!S.checks.length) return 0;
+    var last = S.checks[S.checks.length - 1].date; return Math.max(0, 28 - daysBetween(last, today()));
+  }
+  function viewProgress() {
+    var mon = monday(today()), weeks = [];
+    for (var i = 7; i >= 0; i--) weeks.push(addDays(mon, -7 * i));
+    var wd = weeks.map(weekData), labels = weeks.map(function (w) { return fmtDate(w); }), cur = wd[wd.length - 1], last7 = weekData(addDays(today(), -6));
+    var h = '<main class="screen"><h1>' + esc(t('progTitle')) + '</h1>';
+    h += '<section class="card dark"><div class="lab mint">' + esc(t('weekAuto')) + '</div><p>' + esc(t('weekSummary', { b: last7.b, v: last7.vig, f: last7.food == null ? '–' : Math.round(last7.food), p: last7.prot == null ? '–' : Math.round(last7.prot), m: last7.mv })) + '</p></section>';
+    var due = nextCheck();
+    h += '<button class="cta" data-a="startBC"><span>' + esc(due === 0 ? t('bodyDue') : t('bodyDueIn', { d: due })) + '</span><span class="mint">' + esc(due === 0 ? t('bodyStart') : t('bodyNow')) + ' →</span></button>';
+    h += '<div class="lab">' + esc(t('effortTitle')) + '</div>';
+    var tgt = protTarget();
+    [[t('burstsDone'), wd.map(function (w) { return w.any ? w.b : null; }), 21, 15, t('burstsNote'), cur.b + ' / 21'],
+     [t('vigShare'), wd.map(function (w) { return w.vigPct; }), 100, 70, t('vigNote'), cur.vigPct == null ? '–' : cur.vigPct + '%'],
+     [t('foodScore'), wd.map(function (w) { return w.food; }), 100, 65, t('foodNote'), cur.food == null ? '–' : Math.round(cur.food) + ' / 100'],
+     [t('proteinAvg'), wd.map(function (w) { return w.prot; }), Math.max(tgt, 1), tgt * 0.9, t('protNote', { t: tgt }), cur.prot == null ? '–' : Math.round(cur.prot) + ' g'],
+     [t('suppDays'), wd.map(function (w) { return w.any ? w.mv : null; }), 7, 6, t('suppNote'), cur.mv + ' / 7']
+    ].forEach(function (g) {
+      h += '<section class="card"><div class="row"><span class="strong">' + esc(g[0]) + '</span><span class="accent strong">' + esc(g[5]) + '</span></div>' + bars(g[1], g[2], g[3], labels) + '<p class="small muted">' + esc(g[4]) + '</p></section>';
+    });
+    h += '<div class="lab">' + esc(t('resultsTitle')) + '</div><section class="card">';
+    if (!S.checks.length) h += '<p class="small muted">' + esc(t('noData')) + '</p>';
+    else {
+      var cs = S.checks.slice(-4);
+      h += '<div class="tbl"><div class="tr th"><span></span>' + cs.map(function (c) { return '<span>' + esc(fmtDate(c.date)) + '</span>'; }).join('') + '</div>';
+      [['colBreath', 'breath'], ['colChair', 'chair'], ['colPulse', 'bpm'], ['colWalk', 'walk'], ['colO3', 'o3']].forEach(function (r) {
+        if (!cs.some(function (c) { return c[r[1]] != null; })) return;
+        h += '<div class="tr"><span>' + esc(t(r[0])) + '</span>' + cs.map(function (c) { var v = c[r[1]]; if (v != null && r[1] === 'walk') v = Math.floor(v / 60) + ':' + pad(v % 60); if (v != null && r[1] === 'o3') v = v + '%'; return '<span class="strong">' + (v == null ? '–' : esc(v)) + '</span>'; }).join('') + '</div>';
+      });
+      h += '</div>';
+    }
+    h += '</section>';
+    h += '<button class="cta light" data-a="go" data-to="heart"><span>' + esc(t('heartTitle')) + '</span><span class="accent">' + esc(S.heart.on ? t('phase', { n: (S.heart.stage || 0) + 1 }) : t('off')) + ' →</span></button>';
+    return h + '</main>';
+  }
+
+  // ---------- body check ----------
+  function viewBodyCheck() {
+    var b = UI.bc, prev = b.step === 4 ? (S.checks.length > 1 ? S.checks[S.checks.length - 2] : null) : (S.checks.length ? S.checks[S.checks.length - 1] : null);
+    var h = '<main class="screen">' + backLink('progress', t('tabProgress')) + '<h1>' + esc(t('bcTitle')) + '</h1><p class="muted small">' + esc(t('bcSub')) + '</p>' +
+      '<div class="steps">' + [0, 1, 2, 3, 4].map(function (i) { return '<span class="' + (i <= b.step ? 'on' : '') + '"></span>'; }).join('') + '</div>';
+    if (b.step === 0) {
+      h += '<section class="card"><div class="lab accent">1 / 4 · ' + esc(t('bc1')) + '</div><p>' + esc(t('bc1Body')) + '</p><p class="small muted">' + esc(t('bc1Scale')) + '</p><div class="grid5">' +
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return opt(String(n), b.breath === n, false, 'bcBreath', 'data-v="' + n + '"'); }).join('') + '</div>' +
+        '<p class="small muted">' + (prev && prev.breath != null ? esc(t('lastTime', { v: prev.breath })) + ' ' : '') + esc(t('bc1Lower')) + '</p></section>';
+    } else if (b.step === 1) {
+      h += '<section class="card"><div class="lab accent">2 / 4 · ' + esc(t('bc2')) + '</div><p>' + esc(t('bc2Body')) + '</p>' +
+        '<div class="countdown">' + (UI.timer && UI.timer.kind === 'chair' ? '0:' + pad(UI.timer.left) : '0:30') + '</div>' +
+        '<button class="secondary" data-a="chairTimer">' + esc(t('startTimer')) + '</button>' + stepper('bcStep', 'chair', b.chair, t('stands')) +
+        '<p class="small muted">' + (prev && prev.chair != null ? esc(t('lastTime', { v: prev.chair })) + ' ' : '') + esc(t('bc2Higher')) + '</p></section>';
+    } else if (b.step === 2) {
+      h += '<section class="card"><div class="lab accent">3 / 4 · ' + esc(t('bc3')) + '</div><p>' + esc(t('bc3Body')) + '</p>' +
+        '<div class="countdown">' + (UI.timer && UI.timer.kind === 'pulse' ? '0:' + pad(UI.timer.left) : '0:30') + '</div><button class="secondary" data-a="pulseTimer">' + esc(t('startTimer')) + '</button>' +
+        stepper('bcStep', 'beats', b.beats, t('beatsIn30', { b: b.beats * 2 })) +
+        '<p class="small muted">' + (prev && prev.bpm != null ? esc(t('lastTime', { v: prev.bpm })) + ' ' : '') + esc(t('bc3Lower')) + '</p></section>';
+    } else if (b.step === 3) {
+      h += '<section class="card"><div class="lab accent">4 / 4 · ' + esc(t('bc4')) + '</div><div class="strong">' + esc(t('walkTest')) + '</div><p class="small">' + esc(t('walkBody')) + '</p>' +
+        '<div class="row"><span class="small muted">' + esc(t('minSec')) + '</span><span><input class="short" type="number" inputmode="numeric" min="0" max="59" value="' + esc(b.wm) + '" data-in="wm" aria-label="min"> : <input class="short" type="number" inputmode="numeric" min="0" max="59" value="' + esc(b.ws) + '" data-in="ws" aria-label="sec"></span></div>' +
+        '<label class="row">' + esc(t('o3Lab')) + '<span><input class="short" type="number" inputmode="decimal" step="0.1" value="' + esc(b.o3) + '" data-in="o3"> %</span></label></section>';
+    } else {
+      var rows = [['colBreath', prev && prev.breath, b.breath, -1], ['colChair', prev && prev.chair, b.chair, 1], ['colPulse', prev && prev.bpm, b.beats * 2, -1]];
+      h += '<section class="card hero"><div class="lab light">' + esc(t('bcResults')) + '</div>' + rows.map(function (r) {
+        var better = r[1] != null && (r[2] - r[1]) * r[3] > 0;
+        return '<div class="trow light"><span>' + esc(t(r[0])) + '</span><span class="strong">' + (r[1] != null ? esc(r[1]) + ' → ' : '') + esc(r[2]) + (better ? ' · ' + esc(t('better')) : '') + '</span></div>';
+      }).join('') + (prev ? '' : '<p>' + esc(t('firstCheck')) + '</p>') + '</section><p class="tiny muted">' + esc(t('bcSrc')) + '</p>';
+      return h + '<button class="primary" data-a="tab" data-to="progress">' + esc(t('seeProgress')) + '</button></main>';
+    }
+    return h + '<div class="row gap">' + (b.step === 3 ? '<button class="secondary" data-a="bcNext" data-skip="1">' + esc(t('skip')) + '</button>' : '') + '<button class="primary grow" data-a="bcNext">' + esc(t('next')) + '</button></div></main>';
+  }
+
+  // ---------- heart program ----------
+  function viewHeart() {
+    var h = '<main class="screen">' + backLink('progress', t('tabProgress')) + '<h1>' + esc(t('heartTitle')) + '</h1><p class="small muted">' + esc(t('heartIntro')) + '</p>';
+    if (!S.heart.on) return h + '<section class="card"><p>' + esc(t('heartOffBody')) + '</p><button class="secondary" data-a="go" data-to="settings">' + esc(t('settings')) + '</button></section></main>';
+    var st = S.heart.stage || 0, mon = monday(today()), ws = weekStats(mon, st);
+    h += '<section class="card"><div class="lab">' + esc(t('buildUp')) + '</div>' + W.STAGES.map(function (s, i) {
+      return '<div class="stage' + (i === st ? ' cur' : '') + (i < st ? ' past' : '') + '"><span class="dot"></span><div><div class="strong small">' + esc(s[L()][0]) + '</div><div class="small muted">' + esc(s[L()][1]) + '</div></div></div>';
+    }).join('') + '<p class="tiny muted">' + esc(t('unlockRule')) + '</p></section>';
+    h += '<section class="card"><div class="row"><div class="lab">' + esc(t('thisWeek')) + '</div><span class="small strong">' + esc(t('minWeek', { d: ws.min, t: weekTarget(st) })) + '</span></div>';
+    for (var i = 0; i < 7; i++) {
+      var dstr = addDays(mon, i), plan = weekPlan(st)[i], logged = S.hs[dstr] || {};
+      if (!plan.length) { h += '<div class="wrow"><span class="wd">' + esc(t('days')[i]) + '</span><span class="muted small grow">–</span></div>'; continue; }
+      plan.forEach(function (x, j) {
+        var r = logged[x[0] + j];
+        h += '<div class="wrow' + (dstr === today() ? ' today' : '') + '"><span class="wd">' + (j ? '' : esc(t('days')[i])) + '</span><span class="grow small">' + esc(t('sess')[x[0]]) + ' · ' + x[1] + ' min</span>' +
+          (r ? '<span class="accent small strong">✓ ' + esc(r.min) + ' min · ' + esc(r.effort) + '/10</span>' : (dstr <= today() ? '<button class="pill sm" data-a="openLog" data-d="' + dstr + '" data-k="' + x[0] + '" data-j="' + j + '">' + esc(t('sessionLog')) + '</button>' : '')) + '</div>';
+      });
+    }
+    h += '<button class="secondary" data-a="go" data-to="timer">' + esc(t('openTimer')) + '</button></section>';
+    var weeks = []; for (var k = 7; k >= 0; k--) weeks.push(addDays(mon, -7 * k));
+    var mins = weeks.map(function (w) { var s = weekStats(w, st); return (S.heart.stageStart && w < monday(S.heart.stageStart) && s.min === 0) ? null : s.min; });
+    h += '<section class="card"><div class="strong">' + esc(t('weekBars')) + '</div>' + bars(mins, Math.max(weekTarget(st), 1), weekTarget(st) * 0.8, weeks.map(fmtDate)) +
+      '<p class="small muted">' + esc(t('minWeek', { d: ws.min, t: weekTarget(st) })) + '</p></section>';
+    return h + '<p class="tiny muted">' + esc(t('disclaimer')) + '</p></main>';
+  }
+  function viewLogSheet() {
+    var l = UI.log, unit = l.k === 'int' ? t('rounds') : l.k === 'str' ? t('circuits') : t('km');
+    return '<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(t('logTitle')) + '"><div class="row"><div><div class="muted small">' + esc(fmtDate(l.d)) + '</div><h2 class="h2big">' + esc(t('sess')[l.k]) + '</h2></div><button class="round" aria-label="' + esc(t('close')) + '" data-a="closeLog">×</button></div>' +
+      '<section class="card"><div class="strong">' + esc(t('minutes')) + '</div>' + stepper('logStep', 'min', l.min, '') + '</section>' +
+      '<section class="card"><div class="strong">' + esc(t('effort')) + '</div><div class="grid5">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return opt(String(n), l.effort === n, false, 'logEffort', 'data-v="' + n + '"'); }).join('') + '</div></section>' +
+      (l.k === 'rec' ? '' : '<section class="card"><div class="strong">' + esc(unit) + '</div>' + stepper('logStep', 'num', l.num, '') + '</section>') +
+      '<button class="primary" data-a="saveLog">' + esc(t('save')) + '</button></div></div>';
+  }
+  var PHASES = [['warm', 300]].concat([1, 2, 3, 4].reduce(function (a, r) { return a.concat([['hard', 240, r], ['easy', 180, r]]); }, [])).concat([['cool', 300]]);
+  function viewTimer() {
+    var tm = UI.timer && UI.timer.kind === 'int' ? UI.timer : { kind: 'int', idx: 0, left: PHASES[0][1], running: false };
+    var p = PHASES[tm.idx] || PHASES[PHASES.length - 1];
+    var label = { warm: t('warm'), hard: t('hard'), easy: t('easy'), cool: t('cool') }[p[0]];
+    return '<main class="screen timer ' + p[0] + '">' + backLink(UI.timerBack || 'heart', t('back')) + '<h1>' + esc(t('timerTitle')) + '</h1>' +
+      '<div class="tphase">' + esc(label) + '</div>' + (p[2] ? '<div class="tround">' + esc(t('round', { r: p[2] })) + '</div>' : '') +
+      '<div class="tclock">' + Math.floor(tm.left / 60) + ':' + pad(tm.left % 60) + '</div>' +
+      '<button class="primary" data-a="intToggle">' + esc(tm.running ? t('pause') : (tm.idx || tm.left !== PHASES[0][1] ? t('resume') : t('start'))) + '</button>' +
+      '<button class="secondary" data-a="intFinish">' + esc(t('finish')) + '</button><p class="small muted">' + esc(t('timerHint')) + '</p></main>';
+  }
+
+  // ---------- settings ----------
+  function viewSettings() {
+    return '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('settings')) + '</h1>' +
+      '<section class="card"><div class="row"><h2>' + esc(t('setLang')) + '</h2>' + langSwitch() + '</div></section>' +
+      '<section class="card"><h2>' + esc(t('setupTitle')) + '</h2><p class="small muted">' + esc(S.setup.times.map(function (x, i) { return x + ' ' + exL(S.setup.ex[i])[0]; }).join(' · ')) + '</p><button class="secondary" data-a="go" data-to="editSetup">' + esc(t('edit')) + '</button></section>' +
+      '<section class="card"><h2>' + esc(t('calTitle')) + '</h2><p class="small">' + esc(t('calBody')) + '</p><button class="secondary" data-a="ics">' + esc(t('calBtn')) + '</button></section>' +
+      '<section class="card"><h2>' + esc(t('installTitle')) + '</h2><p class="small">' + esc(t('installBody')) + '</p></section>' +
+      '<section class="card"><h2>' + esc(t('dataTitle')) + '</h2><p class="small">' + esc(t('dataBody')) + '</p><button class="secondary" data-a="export">' + esc(t('exportBtn')) + '</button>' +
+      '<label class="secondary filebtn">' + esc(t('importBtn')) + '<input type="file" accept="application/json,.json" data-in="import" hidden></label><button class="danger" data-a="reset">' + esc(t('resetBtn')) + '</button></section>' +
+      '<p class="tiny muted">' + esc(t('disclaimer')) + '</p></main>';
+  }
+
+  // ---------- render ----------
+  var root;
+  function render() {
+    var scrollKeep = UI.keepScroll ? window.scrollY : null;
+    var html;
+    if (!S.setup) html = UI.introStep < 3 ? viewIntro() : viewSetup(false);
+    else {
+      maybeAdvance();
+      var v = UI.sub || UI.tab;
+      html = v === 'today' ? viewToday() : v === 'food' ? viewFood() : v === 'why' ? viewWhy() : v === 'progress' ? viewProgress() :
+        v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
+      if (!UI.sub || UI.sub === 'heart') html += nav();
+      if (UI.sheet) html += viewBurstSheet();
+      if (UI.log) html += viewLogSheet();
+    }
+    root.innerHTML = html;
+    document.documentElement.lang = L();
+    document.body.classList.toggle('noscroll', !!(UI.sheet || UI.log));
+    if (scrollKeep != null) window.scrollTo(0, scrollKeep); else window.scrollTo(0, 0);
+    UI.keepScroll = false;
+  }
+  function rerender() { UI.keepScroll = true; render(); }
+  function go(to) {
+    UI.toast = '';
+    if (['today', 'food', 'why', 'progress'].indexOf(to) >= 0) { UI.tab = to; UI.sub = null; }
+    else { if (to === 'editSetup') UI.draft = defaultDraft(); if (to === 'timer') UI.timerBack = UI.sub || 'today'; UI.sub = to; }
+    render();
+  }
+
+  // ---------- timers & sound ----------
+  var ticker = null, actx = null;
+  function beep(n) {
+    try { if (navigator.vibrate) navigator.vibrate(n > 1 ? [200, 100, 200] : 300); } catch (e) {}
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      for (var i = 0; i < (n || 1); i++) {
+        var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+        var s = actx.currentTime + i * 0.35; g.gain.setValueAtTime(0.2, s); g.gain.exponentialRampToValueAtTime(0.001, s + 0.3); o.start(s); o.stop(s + 0.3);
+      }
+    } catch (e) {}
+  }
+  function stopTicker() { if (ticker) { clearInterval(ticker); ticker = null; } }
+  function startShort(kind) {
+    stopTicker(); UI.timer = { kind: kind, left: 30 }; beep(1); rerender();
+    ticker = setInterval(function () { UI.timer.left--; if (UI.timer.left <= 0) { stopTicker(); UI.timer.left = 0; beep(3); } rerender(); }, 1000);
+  }
+  function intTick() {
+    var tm = UI.timer; tm.left--;
+    if (tm.left <= 0) { tm.idx++; if (tm.idx >= PHASES.length) { stopTicker(); tm.running = false; tm.idx = PHASES.length - 1; tm.left = 0; beep(3); } else { tm.left = PHASES[tm.idx][1]; beep(PHASES[tm.idx][0] === 'hard' ? 2 : 1); } }
+    tm.elapsed = (tm.elapsed || 0) + 1;
+    if ((UI.sub === 'timer')) rerender();
+  }
+
+  // ---------- actions ----------
+  var A = {
+    lang: function (d) { S.lang = d.l; save(); rerender(); },
+    introNext: function () { UI.introStep++; if (UI.introStep >= 3) UI.draft = defaultDraft(); render(); },
+    diet: function (d) { UI.draft.diet[d.k] = !UI.draft.diet[d.k]; if (d.k === 'vegan' && UI.draft.diet.vegan) UI.draft.diet.vegetarian = false; rerender(); },
+    heartToggle: function () { UI.draft.heart = !UI.draft.heart; rerender(); },
+    saveSetup: function () {
+      var d = UI.draft; d.weight = Math.max(30, Math.min(250, +d.weight || 70));
+      var wasOn = S.heart.on; S.setup = d; S.heart.on = !!d.heart;
+      if (S.heart.on && !wasOn) { S.heart.stage = S.heart.stage || 0; S.heart.stageStart = monday(today()); }
+      save(); UI.draft = null; UI.sub = null; UI.tab = 'today'; UI.toast = t('toastSaved'); render();
+    },
+    tab: function (d) { go(d.to); },
+    go: function (d) { go(d.to); },
+    whyCard: function (d) { UI.why = +d.i; UI.tab = 'why'; UI.sub = null; render(); var el = document.getElementById('why' + d.i); if (el) el.scrollIntoView(); },
+    why: function (d) { UI.why = UI.why === +d.i ? -1 : +d.i; rerender(); },
+    openBurst: function (d) {
+      var i = +d.i, rec = (peekDay(today()) || { b: [] }).b[i], last = lastResult(S.setup.ex[i], today());
+      UI.toast = ''; UI.sheet = { i: i, talk: rec ? rec.talk : null, n: rec && rec.n != null ? rec.n : (last != null ? last : 0) }; rerender();
+    },
+    closeSheet: function () { UI.sheet = null; rerender(); },
+    talk: function (d) { UI.sheet.talk = +d.v; rerender(); },
+    rep: function (d) { UI.sheet.n = Math.max(0, (UI.sheet.n || 0) + (+d.d)); rerender(); },
+    saveBurst: function () {
+      var s = UI.sheet, dd = day(today()), e = exL(S.setup.ex[s.i]);
+      dd.b[s.i] = { ex: S.setup.ex[s.i], talk: s.talk == null ? 1 : s.talk, n: e[2] ? s.n : null, at: Date.now() };
+      save(); var n = dd.b.filter(Boolean).length; UI.sheet = null; UI.toast = t('savedBursts', { n: n }) + (n === 3 ? t('fullDay') : ''); rerender();
+    },
+    fset: function (d) { UI.fd[d.k] = +d.v; rerender(); },
+    prot: function (d) { var p = UI.fd.prot; p[d.k] = Math.max(0, (p[d.k] || 0) + (+d.d)); rerender(); },
+    fbad: function (d) { UI.fd.bad[d.k] = !UI.fd.bad[d.k]; rerender(); },
+    fsup: function (d) { UI.fd[d.k] = !UI.fd[d.k]; rerender(); },
+    saveFood: function () {
+      var f = UI.fd; f.score = foodScore(f); f.protein = protTotal(f);
+      day(addDays(today(), -1)).food = f; save(); UI.fd = null; UI.fdEdit = false; rerender();
+    },
+    editFood: function () { UI.fdEdit = true; UI.fd = null; rerender(); },
+    startBC: function () { UI.bc = { step: 0, breath: null, chair: 12, beats: 36, wm: '', ws: '', o3: '' }; var p = S.checks[S.checks.length - 1]; if (p) { UI.bc.chair = p.chair; UI.bc.beats = Math.round(p.bpm / 2); } go('bodycheck'); },
+    bcBreath: function (d) { UI.bc.breath = +d.v; rerender(); },
+    bcStep: function (d) { UI.bc[d.k] = Math.max(0, UI.bc[d.k] + (+d.d)); rerender(); },
+    chairTimer: function () { startShort('chair'); },
+    pulseTimer: function () { startShort('pulse'); },
+    bcNext: function (d) {
+      var b = UI.bc; stopTicker(); UI.timer = null;
+      if (b.step === 0 && b.breath == null) return;
+      if (b.step === 3) {
+        var walk = d.skip ? null : ((+b.wm || 0) * 60 + (+b.ws || 0)) || null, o3 = d.skip || b.o3 === '' ? null : +b.o3;
+        S.checks.push({ date: today(), breath: b.breath, chair: b.chair, bpm: b.beats * 2, walk: walk, o3: o3 }); save();
+        b.prevIdx = S.checks.length - 2;
+      }
+      b.step++; render();
+    },
+    openLog: function (d) { var plan = W.STAGES[S.heart.stage || 0].week[weekday(d.d)][+d.j]; UI.log = { d: d.d, k: d.k, j: +d.j, min: plan ? plan[1] : 30, effort: null, num: d.k === 'int' ? 4 : d.k === 'str' ? 3 : 3 }; rerender(); },
+    closeLog: function () { UI.log = null; rerender(); },
+    logStep: function (d) { var step = d.k === 'min' ? 5 : 1; UI.log[d.k] = Math.max(0, UI.log[d.k] + step * (+d.d)); rerender(); },
+    logEffort: function (d) { UI.log.effort = +d.v; rerender(); },
+    saveLog: function () { var l = UI.log; hsDay(l.d)[l.k + l.j] = { min: l.min, effort: l.effort || 5, num: l.k === 'rec' ? null : l.num }; save(); UI.log = null; rerender(); },
+    intToggle: function () {
+      if (!UI.timer || UI.timer.kind !== 'int') UI.timer = { kind: 'int', idx: 0, left: PHASES[0][1], running: false, elapsed: 0 };
+      var tm = UI.timer;
+      if (tm.running) { stopTicker(); tm.running = false; } else { stopTicker(); tm.running = true; beep(1); ticker = setInterval(intTick, 1000); }
+      rerender();
+    },
+    intFinish: function () {
+      stopTicker(); var mins = UI.timer && UI.timer.elapsed ? Math.max(5, Math.round(UI.timer.elapsed / 60)) : 40;
+      var td = today(), plan = sessionsFor(td), j = -1; plan.forEach(function (x, i) { if (x[0] === 'int') j = i; });
+      var rounds = UI.timer ? Math.min(4, PHASES.slice(0, UI.timer.idx).filter(function (p) { return p[0] === 'hard'; }).length) : 4;
+      UI.timer = null; UI.sub = UI.timerBack === 'today' ? null : 'heart'; if (UI.timerBack === 'today') UI.tab = 'today';
+      UI.log = { d: td, k: 'int', j: j < 0 ? 9 : j, min: mins, effort: null, num: rounds }; render();
+    },
+    ics: function () { downloadICS(); },
+    export: function () {
+      var blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'healthspan-backup-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove();
+    },
+    reset: function () { if (confirm(t('resetConfirm'))) { localStorage.removeItem(KEY); S = blank(); UI = { tab: 'today', sub: null, introStep: 0, why: 2 }; render(); } }
+  };
+
+  function downloadICS() {
+    var now = new Date(), stamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z', d0 = today().replace(/-/g, '');
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Healthspan//Bursts//' + L().toUpperCase(), 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    S.setup.times.forEach(function (tm, i) {
+      var name = t('calEvent', { n: i + 1, ex: exL(S.setup.ex[i])[0] });
+      lines.push('BEGIN:VEVENT', 'UID:healthspan-burst-' + (i + 1) + '@healthspan', 'DTSTAMP:' + stamp, 'DTSTART:' + d0 + 'T' + tm.replace(':', '') + '00', 'DURATION:PT3M', 'RRULE:FREQ=DAILY',
+        'SUMMARY:' + name, 'DESCRIPTION:' + t('calDesc'), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + name, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    var ics = lines.join('\r\n');
+    var a = document.createElement('a');
+    a.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+    a.download = 'healthspan-reminders.ics'; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function onInput(e) {
+    var el = e.target, k = el.dataset && el.dataset.in; if (!k) return;
+    if (k === 'time') UI.draft.times[+el.dataset.i] = el.value || UI.draft.times[+el.dataset.i];
+    else if (k === 'ex') { UI.draft.ex[+el.dataset.i] = el.value; rerender(); }
+    else if (k === 'weight') { UI.draft.weight = el.value; var p = document.getElementById('ptarget'); if (p) p.textContent = t('proteinTarget', { g: Math.round((+el.value || 0) * 1.2) }); }
+    else if (k === 'wm' || k === 'ws' || k === 'o3') UI.bc[k] = el.value;
+    else if (k === 'import' && el.files && el.files[0]) {
+      var r = new FileReader(); r.onload = function () { try { var s = JSON.parse(r.result); if (s && s.v === 1) { S = s; save(); UI.toast = t('imported'); UI.sub = null; UI.tab = 'today'; render(); } } catch (err) {} }; r.readAsText(el.files[0]);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    root = document.getElementById('app');
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest('[data-a]'); if (!el) return;
+      var fn = A[el.dataset.a]; if (fn) { e.preventDefault(); fn(el.dataset, el); }
+    });
+    document.addEventListener('input', onInput);
+    document.addEventListener('change', function (e) { if (e.target.dataset && (e.target.dataset.in === 'ex' || e.target.dataset.in === 'import' || e.target.dataset.in === 'time')) onInput(e); });
+    render();
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+
+  // exposed for testing only
+  W.__hs = { S: function () { return S; }, foodScore: foodScore, set: function (s) { S = s; save(); render(); } };
+})();
