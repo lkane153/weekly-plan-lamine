@@ -998,7 +998,7 @@
   function histLine(x) {
     var u = x.u === 's' ? ' s' : '';
     return Object.keys(x.by).sort().reverse().map(function (sd) {
-      var a = x.by[sd], reps = a.map(function (c) { return c.r == null ? '✓' : dec(c.r) + u; }).join(' / '), w = Math.max.apply(null, a.map(function (c) { return +c.w || 0; }));
+      var a = x.by[sd], reps = a.map(function (c) { return c.r == null || isNaN(c.r) ? '✓' : dec(c.r) + u; }).join(' / '), w = Math.max.apply(null, a.map(function (c) { return +c.w || 0; }));
       return (sd ? (sd === 'R' ? t('sideR') : t('sideL')) + ' ' : '') + reps + (w ? ' · ' + dec(w) + ' kg' : '');
     }).join(' — ');
   }
@@ -1006,8 +1006,9 @@
     var hs = exHist(name); if (!hs.length) return '';
     var useW = hs.some(function (x) { return x.w > 0; }), key = useW ? 'w' : 'r', u = useW ? ' kg' : hs[hs.length - 1].u === 's' ? ' s' : '';
     var first = hs[0][key], last = hs[hs.length - 1][key];
+    if (!last) return '<details class="exh"><summary><span class="strong small">' + esc(name) + '</span><span class="small accent strong nowrap">✓ ' + hs.length + '×</span></summary>' + hs.slice(-6).reverse().map(function (x) { return '<div class="trow small"><span class="muted">' + esc(fmtDate(x.d)) + '</span><span>' + esc(histLine(x)) + '</span></div>'; }).join('') + '</details>';
     var h = '<details class="exh"><summary><span class="strong small">' + esc(name) + '</span><span class="small accent strong nowrap">' + (hs.length > 1 && first !== last ? dec(first) + ' → ' : '') + dec(last) + u + '</span></summary>';
-    if (hs.length > 1) h += '<div class="tiny muted">' + esc(t(useW ? 'bestW' : u ? 'bestS' : 'bestR')) + '</div>' + lineChart(hs.slice(-8).map(function (x) { return [fmtDate(x.d), x[key]]; }));
+    if (hs.filter(function (x) { return x[key]; }).length > 1) h += '<div class="tiny muted">' + esc(t(useW ? 'bestW' : u ? 'bestS' : 'bestR')) + '</div>' + lineChart(hs.filter(function (x) { return x[key]; }).slice(-8).map(function (x) { return [fmtDate(x.d), x[key]]; }));
     h += hs.slice(-6).reverse().map(function (x) { return '<div class="trow small"><span class="muted">' + esc(fmtDate(x.d)) + '</span><span>' + esc(histLine(x)) + '</span></div>'; }).join('');
     return h + '</details>';
   }
@@ -1027,7 +1028,7 @@
       var wm = weeks.map(function (mon) { var m = 0; for (var i = 0; i < 7; i++) { var l = (S.plan || {})[addDays(mon, i)]; if (l && l.type === 'walk') m += +l.min || 0; } return m || null; });
       h += '<div class="tiny muted">' + esc(t('walkMinWk')) + '</div>' + bars(wm, 120, 120, labels) +
         walks.slice(-5).reverse().map(function (d) { var l = S.plan[d]; return '<div class="trow small"><span class="muted">' + esc(fmtDate(d)) + '</span><span>' + l.min + ' min' + (l.talk != null ? ' · ' + esc(t(l.talk >= 1 ? 'walkHard' : 'walkEasy')) : '') + '</span></div>'; }).join('');
-    } else h += '<p class="small muted">' + esc(t('noSets')) + '</p>';
+    } else h += '<p class="small muted">' + esc(t('noData')) + '</p>';
     h += '</section>';
     var lds = allLadders();
     if (lds.length) {
@@ -1243,6 +1244,7 @@
     ladder: function (d) { if (!S.ladders) S.ladders = {}; S.ladders[d.k] = +d.v; if (!S.ladderLog) S.ladderLog = {}; var lg = S.ladderLog[d.k] = S.ladderLog[d.k] || []; if (lg.length && lg[lg.length - 1].d === today()) lg[lg.length - 1].v = +d.v; else lg.push({ d: today(), v: +d.v }); save(); rerender(); },
     histSess: function (d) { UI.histSess = d.v; rerender(); },
     setTick: function (d, force) {
+      if (typeof force !== 'number') force = 0;
       var l = plog(today()); l.ex = l.ex || {}; var e = l.ex[d.ex] = l.ex[d.ex] || {}; e.sets = e.sets || {}; var c = e.sets[d.k] = e.sets[d.k] || {}; if (d.u) e.u = d.u;
       c.ok = force ? true : !c.ok;
       if (c.ok) { var p = lastSet(d.ex, d.k) || {}; if (c.w == null && p.w != null) c.w = p.w; if (c.r == null) c.r = p.r != null ? p.r : (force ? +force : null); }
