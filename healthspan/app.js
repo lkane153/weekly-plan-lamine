@@ -382,7 +382,7 @@
     return h + '<p class="tiny muted">' + esc(t('targetBasis', { k: TG.k, g: t('goal_' + TG.goal), pf: dec(TG.pf) })) + '</p></div>';
   }
   // ---------- food by category (portions), targets from the goal ----------
-  var CATROWS = ['veg', 'wg', 'starch', 'lean', 'ofish', 'red', 'plant', 'nuts', 'dairy', 'poil', 'sfat'], LIMITS = ['proc', 'sug', 'upf', 'alc'];
+  var CATROWS = ['veg', 'wg', 'starch', 'lean', 'ofish', 'red', 'plant', 'nuts', 'dairy', 'pp', 'poil', 'sfat'], LIMITS = ['proc', 'sug', 'upf', 'alc'];
   function cat(id) { if (!W._cm) { W._cm = {}; W.CATS.forEach(function (x) { W._cm[x.id] = x; }); } return W._cm[id]; }
   function blankFood() { return { c: {}, bad: {}, mv: false, o3: false, draft: true }; }
   function isSaved(f) { return !!(f && f.score != null && !f.draft); }
@@ -420,7 +420,7 @@
     return a;
   }
   function aimLabel(k, a) {
-    if (k === 'veg') return a.veg + '+'; if (k === 'ofish') return t('aimOfish'); if (k === 'red') return '≤1'; if (k === 'sfat') return '≤1';
+    if (k === 'veg') return a.veg + '+'; if (k === 'ofish') return t('aimOfish'); if (k === 'red') return '≤1'; if (k === 'sfat') return '≤1'; if (k === 'pp') return t('aimPp');
     return String(a[k]);
   }
   function catEditor(f, dkey) {
