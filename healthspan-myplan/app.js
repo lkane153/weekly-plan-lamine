@@ -442,7 +442,7 @@
       return '<div class="prow"><div class="grow"><div class="strong small">' + esc(lab[0]) + '</div><div class="tiny muted">' + esc(lab[1]) + ' · ' + esc(t('aim', { v: aimLabel(k, a) })) + '</div></div>' +
         '<button class="round sm" aria-label="− ' + esc(lab[0]) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + k + '" data-v="-1">−</button><span class="cnt">' + c + '</span>' +
         '<button class="round sm solid" aria-label="+ ' + esc(lab[0]) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + k + '" data-v="1">+</button></div>' +
-        (k === 'veg' ? '<div class="prow"><div class="grow"><div class="tiny muted">' + esc(t('smoothieNote')) + '</div></div>' + opt(t('lgTick'), !!f.lg, true, 'fsup2', 'data-d="' + dkey + '" data-k="lg"') + '</div>' : '');
+        (k === 'veg' ? '<div class="prow"><div class="grow"></div>' + opt(t('lgTick'), !!f.lg, true, 'fsup2', 'data-d="' + dkey + '" data-k="lg"') + '</div>' : '');
     }).join('');
     var fo = f.fast || 'none';
     h += '<div class="lab">' + esc(t('fastLab')) + '</div><div class="chips">' + [['none', t('fastNone')], ['16:8', '16:8'], ['18:6', '18:6'], ['omad', t('fastOmad')], ['other', t('otherOpt')]].map(function (x) { return opt(x[1], fo === x[0], false, 'ffast', 'data-d="' + dkey + '" data-v="' + x[0] + '"'); }).join('') + '</div>' +
