@@ -14,6 +14,8 @@
     return blank();
   }
   var S = load();
+  if (S.setup && !S.wlog) { S.wlog = [{ date: today0(), weight: +S.setup.weight || null, waist: +S.setup.waist || null }]; }
+  function today0() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
   var UI = { tab: 'today', sub: null, introStep: 0, draft: null, sheet: null, fd: null, fdEdit: false, why: 2, bc: null, log: null, timer: null, toast: '' };
@@ -46,9 +48,17 @@
     return true;
   }
   function su() { return S.setup || {}; }
-  function latest(key) { for (var i = S.checks.length - 1; i >= 0; i--) if (S.checks[i][key] != null) return S.checks[i][key]; return null; }
-  function curWeight() { return latest('weight') || +su().weight || 70; }
-  function curWaist() { return latest('waist') || (+su().waist || null); }
+  function wlog() { if (!S.wlog) S.wlog = []; return S.wlog; }
+  function logBody(weight, waist) {
+    var d = today(), L2 = wlog(), last = L2[L2.length - 1];
+    var e = { date: d, weight: +weight || null, waist: +waist || null };
+    if (!e.weight && !e.waist) return;
+    if (last && last.date === d) L2[L2.length - 1] = { date: d, weight: e.weight || last.weight, waist: e.waist || last.waist };
+    else if (!last || last.weight !== e.weight || last.waist !== e.waist) L2.push(e);
+  }
+  function latestLog(key) { var L2 = wlog(); for (var i = L2.length - 1; i >= 0; i--) if (L2[i][key]) return L2[i][key]; return null; }
+  function curWeight() { return latestLog('weight') || +su().weight || 70; }
+  function curWaist() { return latestLog('waist') || (+su().waist || null); }
   function bmiThr(lower) { return lower ? [18.5, 23, 27.5] : [18.5, 25, 30]; }
   function calcNums(height, weight, waist, lower) {
     var h = +height ? height / 100 : null, w = +weight || null, r = {};
@@ -64,10 +74,11 @@
   function grainsTarget() { return su().sex === 'f' ? '75 g' : su().sex === 'm' ? '90 g' : '75–90 g'; }
   function chairBelow(n) { var a = +su().age, s = su().sex; if (!a || a < 60 || !s) return null; var row = null; W.CHAIR_NORMS.forEach(function (x) { if (a >= x[0]) row = x; }); if (!row) return null; var thr = s === 'm' ? row[1] : row[2]; return { below: n < thr, thr: thr - 1 }; }
   function isStandalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+  function dec(s) { return L() === 'fr' ? String(s).replace('.', ',') : String(s); }
   function numbersCard(n) {
     var h = '<div class="numbers"><div class="lab">' + esc(t('numbersTitle')) + '</div>';
-    if (n.bmi) h += '<div class="small"><strong>' + esc(t('bmiLine', { v: n.bmi.toFixed(1), band: t(n.bmiBand) })) + '</strong></div>';
-    h += n.whtr ? '<div class="small"><strong>' + esc(t('whtrLine', { v: n.whtr.toFixed(2), band: t(n.whtrBand) })) + '</strong></div>' : '<div class="small muted">' + esc(t('noWaist')) + '</div>';
+    if (n.bmi) h += '<div class="small"><strong>' + esc(t('bmiLine', { v: dec(n.bmi.toFixed(1)), band: t(n.bmiBand) })) + '</strong></div>';
+    h += n.whtr ? '<div class="small"><strong>' + esc(t('whtrLine', { v: dec(n.whtr.toFixed(2)), band: t(n.whtrBand) })) + '</strong></div>' : '<div class="small muted">' + esc(t('noWaist')) + '</div>';
     if (n.lo) h += '<div class="small">' + esc(t('healthyRange', { a: n.lo, b: n.hi, lo: n.loB, hi: n.hiB })) + '</div>';
     h += '<div class="small accent strong">' + esc(t('proteinTarget', { g: Math.round(n.basis * 1.2) })) + '</div><div class="tiny muted">' + esc(t('protBasis', { w: n.basis, cap: n.capped ? t('protCap') : '' })) + '</div>';
     return h + '<div class="tiny muted">' + esc(t('numbersSrc')) + '</div></div>';
@@ -146,11 +157,23 @@
     return '<button class="back" data-a="go" data-to="' + to + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' + esc(label) + '</button>';
   }
   function nav() {
-    var tabs = [['today', t('tabToday')], ['food', t('tabFood')], ['why', t('tabWhy')], ['progress', t('tabProgress')]];
+    var tabs = [['today', t('tabToday')], ['food', t('tabFood')], ['why', t('tabWhy')], ['progress', t('tabProgress')], ['me', t('tabMe')]];
     return '<nav class="tabs" aria-label="Main">' + tabs.map(function (x) {
       var on = !UI.sub && UI.tab === x[0];
       return '<button class="tab' + (on ? ' on' : '') + '" data-a="tab" data-to="' + x[0] + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(x[1]) + '</button>';
     }).join('') + '</nav>';
+  }
+  function lineChart(pts, target, bandLo, bandHi) {
+    if (!pts.length) return '<div class="muted small">' + esc(t('noData')) + '</div>';
+    var vals = pts.map(function (p) { return p[1]; }).concat(target ? [target] : []);
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), pad = (mx - mn) * 0.15 || mx * 0.03 || 1; mn -= pad; mx += pad;
+    var Wd = 320, Ht = 110, X = function (i) { return pts.length === 1 ? Wd / 2 : 16 + i * (Wd - 32) / (pts.length - 1); }, Y = function (v) { return 10 + (Ht - 30) * (1 - (v - mn) / (mx - mn)); };
+    var s = '<svg class="chart" viewBox="0 0 ' + Wd + ' ' + Ht + '" role="img" aria-label="chart">';
+    if (bandLo != null && bandHi != null) { var y1 = Y(Math.min(Math.max(bandHi, mn), mx)), y2 = Y(Math.max(Math.min(bandLo, mx), mn)); if (y2 > y1) s += '<rect x="0" y="' + y1 + '" width="' + Wd + '" height="' + (y2 - y1) + '" fill="#E3EFE9"/>'; }
+    if (target) s += '<line x1="0" x2="' + Wd + '" y1="' + Y(target) + '" y2="' + Y(target) + '" stroke="#A44E12" stroke-dasharray="5 4" stroke-width="1.5"/><text x="' + (Wd - 4) + '" y="' + (Y(target) - 4) + '" text-anchor="end" font-size="10" fill="#A44E12">' + target + '</text>';
+    s += '<polyline fill="none" stroke="#1F6B4F" stroke-width="2.5" points="' + pts.map(function (p, i) { return X(i) + ',' + Y(p[1]); }).join(' ') + '"/>';
+    pts.forEach(function (p, i) { s += '<circle cx="' + X(i) + '" cy="' + Y(p[1]) + '" r="4" fill="#1F6B4F"/><text x="' + X(i) + '" y="' + (Y(p[1]) - 8) + '" text-anchor="middle" font-size="10" fill="#16181D">' + p[1] + '</text><text x="' + X(i) + '" y="' + (Ht - 4) + '" text-anchor="middle" font-size="9" fill="#5B5F66">' + esc(p[0]) + '</text>'; });
+    return s + '</svg>';
   }
   function bars(vals, max, goodAt, labels) {
     if (!vals.some(function (v) { return v != null; })) return '<div class="muted small">' + esc(t('noData')) + '</div>';
@@ -206,7 +229,7 @@
       };
       return g('low', t('lowImpact')) + g('high', t('highImpact'));
     };
-    var html = '<main class="screen">' + (isSettings ? backLink('settings', t('settings')) : langSwitch()) +
+    var html = '<main class="screen">' + (isSettings ? backLink('me', t('tabMe')) : langSwitch()) +
       '<h1>' + esc(t('setupTitle')) + '</h1><p class="muted">' + esc(t('setupSub')) + '</p>' +
       '<button class="link" data-a="' + (isSettings ? 'tab" data-to="why' : 'introWhy') + '">' + esc(t('whyLink')) + '</button>' +
       '<section class="card"><h2>' + esc(t('burstsTitle')) + '</h2><div class="note">' + t('vigorousBox') + '</div>' +
@@ -239,8 +262,7 @@
   function viewToday() {
     var td = today(), dd = peekDay(td) || { b: [] }, sp = S.setup;
     var doneN = [0, 1, 2].filter(function (i) { return dd.b && dd.b[i]; }).length;
-    var h = '<main class="screen"><div class="row top"><div><div class="muted small">' + esc(longDate(td)) + '</div><h1>' + esc(t('tabToday')) + '</h1></div>' +
-      '<button class="iconbtn" aria-label="' + esc(t('settings')) + '" data-a="go" data-to="settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>';
+    var h = '<main class="screen"><div class="row top"><div><div class="muted small">' + esc(longDate(td)) + '</div><h1>' + esc(t('tabToday')) + '</h1></div></div>';
     if (UI.toast) h += '<div class="toast" role="status">' + esc(UI.toast) + '</div>';
     h += installCard();
     if (!su().height || !su().sex) h += '<section class="card"><p class="small">' + esc(t('completeProfile')) + '</p><button class="secondary" data-a="go" data-to="editSetup">' + esc(t('completeBtn')) + '</button></section>';
@@ -363,7 +385,10 @@
 
   // ---------- why ----------
   function viewWhy(onboard) {
-    var h = '<main class="screen">' + (onboard ? '<button class="back" data-a="introBack"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' + esc(t('back')) + '</button>' : backLink('today', t('tabToday'))) + '<h1>' + esc(t('whyTitle')) + '</h1><p class="muted small">' + esc(t('whySub')) + '</p>';
+    var ic = W.INTRO[L()][UI.whyIntro || 0], wi = UI.whyIntro || 0;
+    var slides = onboard ? '' : '<section class="introcard compact"><div class="kicker">' + esc(t('whyProgram')) + ' · ' + (wi + 1) + ' / 3</div><h2>' + esc(ic[0]) + '</h2><p>' + esc(ic[1]) + '</p><div class="row"><div class="dots">' +
+      [0, 1, 2].map(function (i) { return '<span class="' + (i === wi ? 'on' : '') + '"></span>'; }).join('') + '</div><div class="row gap"><button class="round dk" aria-label="' + esc(t('back')) + '" data-a="slide" data-d="-1">‹</button><button class="round dk" aria-label="' + esc(t('next')) + '" data-a="slide" data-d="1">›</button></div></div></section>';
+    var h = '<main class="screen">' + (onboard ? '<button class="back" data-a="introBack"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' + esc(t('back')) + '</button>' : backLink('today', t('tabToday'))) + '<h1>' + esc(t('whyTitle')) + '</h1>' + slides + '<p class="muted small">' + esc(t('whySub')) + '</p>';
     W.WHY[L()].forEach(function (c, i) {
       var open = UI.why === i;
       h += '<section class="card acc' + (open ? ' open' : '') + '" id="why' + i + '"><button class="acch" aria-expanded="' + open + '" data-a="why" data-i="' + i + '"><span class="num">' + (i + 1) + '</span><span class="grow strong">' + esc(c[0]) + '</span><span aria-hidden="true">' + (open ? '−' : '+') + '</span></button>';
@@ -409,10 +434,22 @@
     ].forEach(function (g) {
       h += '<section class="card"><div class="row"><span class="strong">' + esc(g[0]) + '</span><span class="accent strong">' + esc(g[5]) + '</span></div>' + bars(g[1], g[2], g[3], labels) + '<p class="small muted">' + esc(g[4]) + '</p></section>';
     });
-    var n = nums();
+    var n = nums(), lg = wlog().slice(-8), tw = +su().target && su().goal !== 'keep' ? +su().target : null;
     h += '<div class="lab">' + esc(t('weightTitle')) + '</div><section class="card">' + numbersCard(n);
+    h += '<div class="strong small">' + esc(t('colWeight')) + '</div>' + lineChart(lg.filter(function (x) { return x.weight; }).map(function (x) { return [fmtDate(x.date), x.weight]; }), tw, n.lo, n.hi);
+    var wr = lg.filter(function (x) { return x.waist && su().height; }).map(function (x) { return [fmtDate(x.date), Math.round(x.waist / su().height * 100) / 100]; });
+    if (wr.length) h += '<div class="strong small">' + esc(t('colWhtr')) + '</div>' + lineChart(wr, 0.5, 0.4, 0.49);
     if (+su().target && su().goal !== 'keep') { var diff = Math.round((curWeight() - su().target) * 10) / 10; var reached = su().goal === 'lose' ? diff <= 0 : diff >= 0; h += '<div class="savedline">' + esc(reached ? t('reached') : t('toGo', { k: Math.abs(diff) })) + ' · ' + esc(curWeight()) + ' → ' + esc(su().target) + ' kg</div>'; }
     h += '</section>';
+    var last7 = weekData(addDays(today(), -6));
+    h += '<div class="lab">' + esc(t('targetsVs')) + '</div><section class="card">' + [
+      [t('prot'), protTarget() + ' g / ' + t('perDay'), last7.prot == null ? '–' : Math.round(last7.prot) + ' g', last7.prot != null && last7.prot >= protTarget() * 0.9],
+      [t('grains'), grainsTarget() + ' / ' + t('perDay'), '', null],
+      [t('fv'), '400 g / ' + t('perDay'), '', null],
+      [t('foodScore'), '100', last7.food == null ? '–' : Math.round(last7.food), last7.food != null && last7.food >= 80],
+      [t('burstsDone'), '21 / ' + t('perWeek'), last7.b, last7.b >= 21]
+    ].map(function (r) { return '<div class="trow small"><span>' + esc(r[0]) + '</span><span class="right"><span class="muted">' + esc(t('targetWord')) + ' ' + esc(r[1]) + '</span>' + (r[2] !== '' ? ' · <strong class="' + (r[3] ? 'accent' : '') + '">' + esc(r[2]) + '</strong>' : '') + '</span></div>'; }).join('') +
+      '<p class="tiny muted">' + esc(t('targetsNote')) + '</p></section>';
     h += '<div class="lab">' + esc(t('resultsTitle')) + '</div><section class="card">';
     if (!S.checks.length) h += '<p class="small muted">' + esc(t('noData')) + '</p>';
     else {
@@ -475,7 +512,7 @@
   // ---------- heart program ----------
   function viewHeart() {
     var h = '<main class="screen">' + backLink('progress', t('tabProgress')) + '<h1>' + esc(t('heartTitle')) + '</h1><p class="small muted">' + esc(t('heartIntro')) + '</p>';
-    if (!S.heart.on) return h + '<section class="card"><p>' + esc(t('heartOffBody')) + '</p><button class="secondary" data-a="go" data-to="settings">' + esc(t('settings')) + '</button></section></main>';
+    if (!S.heart.on) return h + '<section class="card"><p>' + esc(t('heartOffBody')) + '</p><button class="secondary" data-a="go" data-to="editSetup">' + esc(t('editProfile')) + '</button></section></main>';
     var st = S.heart.stage || 0, mon = monday(today()), ws = weekStats(mon, st);
     h += '<section class="card"><div class="lab">' + esc(t('buildUp')) + '</div>' + W.STAGES.map(function (s, i) {
       return '<div class="stage' + (i === st ? ' cur' : '') + (i < st ? ' past' : '') + '"><span class="dot"></span><div><div class="strong small">' + esc(s[L()][0]) + '</div><div class="small muted">' + esc(s[L()][1]) + '</div></div></div>';
@@ -520,9 +557,16 @@
 
   // ---------- settings ----------
   function viewSettings() {
-    return '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('settings')) + '</h1>' +
+    var s0 = su(), dn = W.DIETS.filter(function (x) { return s0.diet && s0.diet[x.id]; }).map(function (x) { return x[L()]; });
+    var facts = [[t('sex'), s0.sex === 'f' ? t('female') : s0.sex === 'm' ? t('male') : '–'], [t('age'), s0.age || '–'], [t('height'), s0.height ? s0.height + ' cm' : '–'],
+      [t('weight'), curWeight() + ' kg'], [t('waistCm'), curWaist() ? curWaist() + ' cm' : '–'],
+      [t('goal'), t(s0.goal === 'lose' ? 'goalLose' : s0.goal === 'gain' ? 'goalGain' : 'goalKeep') + (s0.target && s0.goal !== 'keep' ? ' · ' + s0.target + ' kg' : '')],
+      [t('dietQ'), dn.length ? dn.join(', ') : t('noRestrictions')], [t('heartTitle'), S.heart.on ? t('phase', { n: (S.heart.stage || 0) + 1 }) : t('off')]];
+    return '<main class="screen"><h1>' + esc(t('tabMe')) + '</h1>' +
+      '<section class="card"><h2>' + esc(t('youTitle')) + '</h2>' + facts.map(function (f) { return '<div class="trow small"><span>' + esc(f[0]) + '</span><span class="strong right">' + esc(f[1]) + '</span></div>'; }).join('') +
+      numbersCard(nums()) + '<button class="primary" data-a="go" data-to="editSetup">' + esc(t('editProfile')) + '</button></section>' +
       '<section class="card"><div class="row"><h2>' + esc(t('setLang')) + '</h2>' + langSwitch() + '</div></section>' +
-      '<section class="card"><h2>' + esc(t('setupTitle')) + '</h2><p class="small muted">' + esc(S.setup.times.map(function (x, i) { return x + ' ' + exL(S.setup.ex[i])[0]; }).join(' · ')) + '</p><button class="secondary" data-a="go" data-to="editSetup">' + esc(t('edit')) + '</button></section>' +
+      '<section class="card"><h2>' + esc(t('burstsTitle')) + '</h2><p class="small muted">' + esc(S.setup.times.map(function (x, i) { return x + ' ' + exL(S.setup.ex[i])[0]; }).join(' · ')) + '</p><button class="secondary" data-a="go" data-to="editSetup">' + esc(t('edit')) + '</button></section>' +
       '<section class="card"><h2>' + esc(t('calTitle')) + '</h2><p class="small">' + esc(t('calBody')) + '</p><button class="secondary" data-a="ics">' + esc(t('calBtn')) + '</button></section>' +
       '<section class="card"><h2>' + esc(t('installTitle')) + '</h2><p class="small">' + esc(t('installBody')) + '</p></section>' +
       '<section class="card"><h2>' + esc(t('dataTitle')) + '</h2><p class="small">' + esc(t('dataBody')) + '</p><button class="secondary" data-a="export">' + esc(t('exportBtn')) + '</button>' +
@@ -539,7 +583,7 @@
     else {
       maybeAdvance();
       var v = UI.sub || UI.tab;
-      html = v === 'today' ? viewToday() : v === 'food' ? viewFood() : v === 'why' ? viewWhy() : v === 'progress' ? viewProgress() :
+      html = v === 'today' ? viewToday() : v === 'food' ? viewFood() : v === 'why' ? viewWhy() : v === 'progress' ? viewProgress() : v === 'me' ? viewSettings() :
         v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
       if (!UI.sub || UI.sub === 'heart') html += nav();
       if (UI.sheet) html += viewBurstSheet();
@@ -554,7 +598,7 @@
   function rerender() { UI.keepScroll = true; render(); }
   function go(to) {
     UI.toast = ''; UI.whyFrom = null;
-    if (['today', 'food', 'why', 'progress'].indexOf(to) >= 0) { UI.tab = to; UI.sub = null; }
+    if (['today', 'food', 'why', 'progress', 'me'].indexOf(to) >= 0) { UI.tab = to; UI.sub = null; }
     else { if (to === 'editSetup') UI.draft = defaultDraft(); if (to === 'timer') UI.timerBack = UI.sub || 'today'; UI.sub = to; }
     render();
   }
@@ -594,13 +638,14 @@
     heartToggle: function () { UI.draft.heart = !UI.draft.heart; rerender(); },
     saveSetup: function () {
       var d = UI.draft; d.weight = Math.max(30, Math.min(250, +d.weight || 70)); ['age', 'height', 'waist', 'target'].forEach(function (k) { d[k] = +d[k] || ''; });
-      var wasOn = S.heart.on; S.setup = d; S.heart.on = !!d.heart;
+      var wasOn = S.heart.on; S.setup = d; logBody(d.weight, d.waist); S.heart.on = !!d.heart;
       if (S.heart.on && !wasOn) { S.heart.stage = S.heart.stage || 0; S.heart.stageStart = monday(today()); }
-      save(); UI.draft = null; UI.sub = null; UI.tab = 'today'; UI.toast = t('toastSaved'); render();
+      save(); UI.draft = null; var wasEdit = UI.sub === 'editSetup'; UI.sub = null; UI.tab = wasEdit ? 'me' : 'today'; UI.toast = t('toastSaved'); render();
     },
     tab: function (d) { go(d.to); },
     go: function (d) { go(d.to); },
     whyCard: function (d) { UI.why = +d.i; UI.tab = 'why'; UI.sub = null; UI.whyFrom = 'today'; render(); var el = document.getElementById('why' + d.i); if (el) el.scrollIntoView(); },
+    slide: function (d) { UI.whyIntro = ((UI.whyIntro || 0) + (+d.d) + 3) % 3; rerender(); },
     why: function (d) { UI.why = UI.why === +d.i ? -1 : +d.i; rerender(); },
     openBurst: function (d) {
       var i = +d.i, rec = (peekDay(today()) || { b: [] }).b[i], last = lastResult(S.setup.ex[i], today());
@@ -636,7 +681,7 @@
       if (b.step === 0 && b.breath == null) return;
       if (b.step === 4) {
         var walk = d.skip ? null : ((+b.wm || 0) * 60 + (+b.ws || 0)) || null, o3 = d.skip || b.o3 === '' ? null : +b.o3;
-        var wt = +b.weight || null, ws = +b.waist || null; S.checks.push({ date: today(), breath: b.breath, chair: b.chair, bpm: b.beats * 2, walk: walk, o3: o3, weight: wt, waist: ws, whtr: ws && su().height ? Math.round(ws / su().height * 100) / 100 : null }); save();
+        var wt = +b.weight || null, ws = +b.waist || null; logBody(wt, ws); S.checks.push({ date: today(), breath: b.breath, chair: b.chair, bpm: b.beats * 2, walk: walk, o3: o3, weight: wt, waist: ws, whtr: ws && su().height ? Math.round(ws / su().height * 100) / 100 : null }); save();
         b.prevIdx = S.checks.length - 2;
       }
       b.step++; render();

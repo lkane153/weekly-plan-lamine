@@ -88,8 +88,8 @@ label.row{font-size:15px}
 .cnt{width:24px;text-align:center;font-weight:600}
 .savedline{background:var(--g2);border-radius:12px;padding:12px;font-weight:600;color:var(--g)}
 .sess{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--line);max-width:520px;margin:0 auto;z-index:5}
-.tab{min-height:46px;border:0;border-radius:12px;background:none;font-weight:600;color:var(--mut);font-size:14px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--line);max-width:520px;margin:0 auto;z-index:5}
+.tab{min-height:46px;border:0;border-radius:12px;background:none;font-weight:600;color:var(--mut);font-size:12.5px;padding:0 2px}
 .tab.on{background:var(--g);color:#fff}
 .scrim{position:fixed;inset:0;background:rgba(22,24,29,.45);z-index:10;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--bg);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
@@ -128,6 +128,9 @@ div.cta{cursor:default}
 .install{border:2px solid var(--g);background:#F1F7F3}
 .opts.narrow{flex:0 0 auto}.opts.narrow .opt{min-width:84px}
 details summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.introcard.compact{margin-top:0;padding:18px;gap:10px}.introcard.compact h2{color:#fff;font-size:19px}
+.round.dk{background:#2A2C31;border-color:#2A2C31;color:#fff}
+.chart{width:100%;height:auto;display:block}
 .countdown{text-align:center;font-size:40px;font-weight:700;color:var(--g)}
 .stage{display:flex;gap:12px;align-items:flex-start;padding:6px 0}.stage .dot{width:12px;height:12px;border-radius:6px;background:#D8D5CC;margin-top:5px;flex-shrink:0}
 .stage.cur .dot,.stage.past .dot{background:var(--g)}.stage.cur{background:var(--g2);border-radius:10px;padding:8px}
