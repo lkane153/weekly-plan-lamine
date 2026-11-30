@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   var KEY = 'healthspan.v1';
+  var PUSH_URL = 'https://ocrtarxyvghbdvzvpsxh.supabase.co/functions/v1/healthspan-push';
+  var VAPID = 'BGkGhh0SK8oCl5rYUgBBNiQz8nrS1zlIwzu8L_CKqLvy9mn9RaPA5RQg5lIcT1Z1TVw8AKsJ8H7_SbG98Qmj4IQ';
   var W = window;
 
   // ---------- state ----------
@@ -265,6 +267,7 @@
     var h = '<main class="screen"><div class="row top"><div><div class="muted small">' + esc(longDate(td)) + '</div><h1>' + esc(t('tabToday')) + '</h1></div></div>';
     if (UI.toast) h += '<div class="toast" role="status">' + esc(UI.toast) + '</div>';
     h += installCard();
+    h += pushCard();
     if (!su().height || !su().sex) h += '<section class="card"><p class="small">' + esc(t('completeProfile')) + '</p><button class="secondary" data-a="go" data-to="editSetup">' + esc(t('completeBtn')) + '</button></section>';
     h += focusCard();
     if (nextCheck() === 0) h += '<section class="card dark"><div class="strong">' + esc(t('bcPromptTitle')) + '</div><p class="small soft">' + esc(S.checks.length ? t('bcPromptBody') : t('bcPromptFirst')) + '</p><button class="primary light" data-a="startBC">' + esc(t('bodyStart')) + '</button></section>';
@@ -567,11 +570,55 @@
       numbersCard(nums()) + '<button class="primary" data-a="go" data-to="editSetup">' + esc(t('editProfile')) + '</button></section>' +
       '<section class="card"><div class="row"><h2>' + esc(t('setLang')) + '</h2>' + langSwitch() + '</div></section>' +
       '<section class="card"><h2>' + esc(t('burstsTitle')) + '</h2><p class="small muted">' + esc(S.setup.times.map(function (x, i) { return x + ' ' + exL(S.setup.ex[i])[0]; }).join(' · ')) + '</p><button class="secondary" data-a="go" data-to="editSetup">' + esc(t('edit')) + '</button></section>' +
-      '<section class="card"><h2>' + esc(t('calTitle')) + '</h2><p class="small">' + esc(t('calBody')) + '</p><button class="secondary" data-a="ics">' + esc(t('calBtn')) + '</button></section>' +
+      '<section class="card"><h2>' + esc(t('calTitle')) + '</h2>' +
+        (S.push && S.push.on ? '<div class="savedline">' + esc(t('pushStatusOn')) + '</div><div class="grid2"><button class="secondary" data-a="pushTest">' + esc(t('pushTestBtn')) + '</button><button class="secondary" data-a="pushOff">' + esc(t('pushOffBtn')) + '</button></div>'
+          : (!pushSupported() ? '<p class="small muted">' + esc(t('pushUnsupported')) + '</p>' : pushBlockedByIos() ? '<p class="small">' + esc(t('pushIosInstall')) + '</p>' : '<p class="small">' + esc(t('pushBody')) + '</p><button class="primary" data-a="pushOn">' + esc(t('pushBtn')) + '</button>')) +
+        '<p class="small muted">' + esc(t('pushPrivacy')) + '</p><p class="small">' + esc(t('calBody')) + '</p><button class="secondary" data-a="ics">' + esc(t('calBtn')) + '</button></section>' +
       '<section class="card"><h2>' + esc(t('installTitle')) + '</h2><p class="small">' + esc(t('installBody')) + '</p></section>' +
       '<section class="card"><h2>' + esc(t('dataTitle')) + '</h2><p class="small">' + esc(t('dataBody')) + '</p><button class="secondary" data-a="export">' + esc(t('exportBtn')) + '</button>' +
       '<label class="secondary filebtn">' + esc(t('importBtn')) + '<input type="file" accept="application/json,.json" data-in="import" hidden></label><button class="danger" data-a="reset">' + esc(t('resetBtn')) + '</button></section>' +
       '<p class="tiny muted">' + esc(t('disclaimer')) + '</p></main>';
+  }
+
+  // ---------- push reminders ----------
+  function isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
+  function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function pushBlockedByIos() { return isIos() && !isStandalone(); }
+  function b64ToU8(s) { var p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); var a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function pushPayload(action, sub) {
+    return { action: action, sub: sub.toJSON ? sub.toJSON() : sub, times: S.setup.times, labels: S.setup.ex.map(function (x) { return exL(x)[0]; }), lang: L(),
+      tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'), checkDue: addDays(today(), nextCheck()) };
+  }
+  function postPush(body) { return fetch(PUSH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  function enablePush(test) {
+    if (!pushSupported()) { UI.toast = t('pushUnsupported'); return rerender(); }
+    if (pushBlockedByIos()) { UI.toast = t('pushIosInstall'); return rerender(); }
+    UI.pushBusy = true; rerender();
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') throw new Error('denied');
+      return navigator.serviceWorker.ready;
+    }).then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID) }); });
+    }).then(function (sub) { return postPush(pushPayload(test ? 'test' : 'subscribe', sub)); })
+      .then(function (r) { S.push = { on: true }; save(); UI.pushBusy = false; UI.toast = test ? (r && r.ok ? t('pushTestSent') : t('pushError')) : t('pushOn'); rerender(); })
+      .catch(function (e) { UI.pushBusy = false; UI.toast = String(e && e.message) === 'denied' ? t('pushDenied') : t('pushError'); rerender(); });
+  }
+  function syncPush() {
+    if (!S.push || !S.push.on || !pushSupported()) return;
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) { if (sub) return postPush(pushPayload('subscribe', sub)); S.push.on = false; save(); }).catch(function () {});
+  }
+  function disablePush() {
+    S.push = { on: false }; save(); rerender();
+    if (!pushSupported()) return;
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) { if (!sub) return; return postPush({ action: 'unsubscribe', sub: sub.toJSON() }).then(function () { return sub.unsubscribe(); }); }).catch(function () {});
+  }
+  function pushCard() {
+    if ((S.push && S.push.on) || S.pushDismissed || !pushSupported()) return '';
+    return '<section class="card install"><div class="row"><div class="strong">' + esc(t('pushTitle')) + '</div><button class="link small" data-a="dismissPush">' + esc(t('later')) + '</button></div>' +
+      '<p class="small">' + esc(t('pushBody')) + '</p>' +
+      (pushBlockedByIos() ? '<p class="small strong">' + esc(t('pushIosInstall')) + '</p>' : '<button class="primary" data-a="pushOn"' + (UI.pushBusy ? ' disabled' : '') + '>' + esc(t('pushBtn')) + '</button>') + '</section>';
   }
 
   // ---------- render ----------
@@ -629,7 +676,7 @@
 
   // ---------- actions ----------
   var A = {
-    lang: function (d) { S.lang = d.l; save(); rerender(); },
+    lang: function (d) { S.lang = d.l; save(); syncPush(); rerender(); },
     introNext: function () { UI.introStep++; if (UI.introStep >= 4 && !UI.draft) UI.draft = defaultDraft(); render(); },
     introBack: function () { UI.introStep = Math.max(0, UI.introStep - 1); render(); },
     introWhy: function () { UI.introStep = 3; render(); },
@@ -640,7 +687,7 @@
       var d = UI.draft; d.weight = Math.max(30, Math.min(250, +d.weight || 70)); ['age', 'height', 'waist', 'target'].forEach(function (k) { d[k] = +d[k] || ''; });
       var wasOn = S.heart.on; S.setup = d; logBody(d.weight, d.waist); S.heart.on = !!d.heart;
       if (S.heart.on && !wasOn) { S.heart.stage = S.heart.stage || 0; S.heart.stageStart = monday(today()); }
-      save(); UI.draft = null; var wasEdit = UI.sub === 'editSetup'; UI.sub = null; UI.tab = wasEdit ? 'me' : 'today'; UI.toast = t('toastSaved'); render();
+      save(); syncPush(); UI.draft = null; var wasEdit = UI.sub === 'editSetup'; UI.sub = null; UI.tab = wasEdit ? 'me' : 'today'; UI.toast = t('toastSaved'); render();
     },
     tab: function (d) { go(d.to); },
     go: function (d) { go(d.to); },
@@ -667,6 +714,10 @@
       var f = UI.fd; f.score = foodScore(f); f.protein = protTotal(f); UI.showBreak = true;
       day(addDays(today(), -1)).food = f; save(); UI.fd = null; UI.fdEdit = false; rerender();
     },
+    pushOn: function () { enablePush(false); },
+    pushTest: function () { enablePush(true); },
+    pushOff: function () { disablePush(); },
+    dismissPush: function () { S.pushDismissed = true; save(); rerender(); },
     dismissInstall: function () { S.installDismissed = true; save(); rerender(); },
     install: function () { var e = UI.installEvt; if (!e) return; e.prompt(); e.userChoice.then(function () { UI.installEvt = null; rerender(); }); },
     toggleBreak: function () { UI.showBreak = !UI.showBreak; rerender(); },
@@ -681,7 +732,7 @@
       if (b.step === 0 && b.breath == null) return;
       if (b.step === 4) {
         var walk = d.skip ? null : ((+b.wm || 0) * 60 + (+b.ws || 0)) || null, o3 = d.skip || b.o3 === '' ? null : +b.o3;
-        var wt = +b.weight || null, ws = +b.waist || null; logBody(wt, ws); S.checks.push({ date: today(), breath: b.breath, chair: b.chair, bpm: b.beats * 2, walk: walk, o3: o3, weight: wt, waist: ws, whtr: ws && su().height ? Math.round(ws / su().height * 100) / 100 : null }); save();
+        var wt = +b.weight || null, ws = +b.waist || null; logBody(wt, ws); setTimeout(syncPush, 0); S.checks.push({ date: today(), breath: b.breath, chair: b.chair, bpm: b.beats * 2, walk: walk, o3: o3, weight: wt, waist: ws, whtr: ws && su().height ? Math.round(ws / su().height * 100) / 100 : null }); save();
         b.prevIdx = S.checks.length - 2;
       }
       b.step++; render();
