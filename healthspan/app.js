@@ -50,20 +50,27 @@
   function peekDay(s) { return S.days[s] || null; }
 
   // ---------- food score (approximation of AHEI-2010's 11 components, scaled to 100) ----------
-  function foodScore(f) {
-    var p = f.prot || {}, b = f.bad || {};
-    var c = 0;
-    c += [0, 3, 6, 10][f.fv == null ? 0 : f.fv] * 2;               // vegetables + fruit
-    c += [0, 5, 10][f.grains == null ? 0 : f.grains];              // whole grains
-    c += ((p.beans || 0) + (p.nuts || 0)) > 0 ? 10 : 0;            // nuts, legumes
-    c += ((p.fish || 0) > 0 || f.o3) ? 10 : 0;                     // long-chain omega-3
-    c += [10, 3, 0][f.fat == null ? 1 : f.fat];                    // PUFA proxy: cooking fat
-    c += b.sugar ? 0 : 10;                                          // sugary drinks / juice
-    c += b.proc ? 0 : ((p.meat || 0) >= 2 ? 0 : (p.meat || 0) === 1 ? 5 : 10); // red/processed meat
-    c += b.upf ? 0 : 10;                                            // trans fat proxy
-    c += (b.upf || b.proc) ? 0 : 10;                                // sodium proxy
-    c += b.alc ? 5 : 10;                                            // alcohol
-    return Math.round(c / 110 * 100);
+  function foodScore(f) { return foodParts(f).reduce(function (s, x) { return s + x[1]; }, 0); }
+  function foodParts(f) {
+    var p = f.prot || {}, b = f.bad || {}, meat = p.meat || 0;
+    return [
+      ['fv', [0, 6, 12, 20][f.fv == null ? 0 : f.fv], 20],
+      ['grains', [0, 5, 10][f.grains == null ? 0 : f.grains], 10],
+      ['legumes', ((p.beans || 0) + (p.nuts || 0)) > 0 ? 10 : 0, 10],
+      ['omega3', ((p.fish || 0) > 0 || f.o3) ? 10 : 0, 10],
+      ['fat', [10, 3, 0][f.fat == null ? 1 : f.fat], 10],
+      ['drinks', b.sugar ? 0 : 10, 10],
+      ['meat', b.proc ? 0 : (meat >= 2 ? 0 : meat === 1 ? 5 : 10), 10],
+      ['upf', (b.upf || b.proc) ? 0 : 10, 10],
+      ['alc', b.alc ? 5 : 10, 10]
+    ];
+  }
+  function viewBreakdown(f) {
+    var parts = foodParts(f), miss = parts.filter(function (x) { return x[1] < x[2]; }), P = W.SCORE_PARTS[L()];
+    var h = '<div class="breakdown"><p class="small">' + esc(t('scoreExplain')) + '</p>';
+    h += parts.map(function (x) { return '<div class="trow small"><span>' + esc(P[x[0]][0]) + '</span><span class="strong ' + (x[1] < x[2] ? 'warn' : 'accent') + '">' + x[1] + ' / ' + x[2] + '</span></div>'; }).join('');
+    h += miss.length ? '<div class="strong small">' + esc(t('scoreMissing')) + '</div><ul class="small">' + miss.map(function (x) { return '<li>' + esc(P[x[0]][1]) + '</li>'; }).join('') + '</ul>' : '<p class="small accent strong">' + esc(t('scoreAllMet')) + '</p>';
+    return h + '</div>';
   }
   function protTotal(f) { var p = f.prot || {}; return W.PROT.reduce(function (s, x) { return s + (p[x.id] || 0) * x.g; }, 0); }
 
@@ -116,7 +123,7 @@
   }
   function stepper(action, key, value, label) {
     return '<div class="stepper"><button class="round" aria-label="−" data-a="' + action + '" data-k="' + key + '" data-d="-1">−</button>' +
-      '<div class="sv"><div class="big">' + esc(value) + '</div>' + (label ? '<div class="small muted">' + esc(label) + '</div>' : '') + '</div>' +
+      '<div class="sv"><input class="bignum" type="number" inputmode="numeric" min="0" value="' + (value == null ? '' : esc(value)) + '" placeholder="–" data-in="num" data-ctx="' + action + '" data-k="' + key + '" aria-label="' + esc(label || key) + '">' + (label ? '<div class="small muted">' + esc(label) + '</div>' : '') + '</div>' +
       '<button class="round" aria-label="+" data-a="' + action + '" data-k="' + key + '" data-d="1">+</button></div>';
   }
 
@@ -130,7 +137,7 @@
     return '<main class="screen">' + langSwitch() +
       '<div class="introcard"><div class="kicker">' + (UI.introStep + 1) + ' / 3</div><h1>' + esc(c[0]) + '</h1><p>' + esc(c[1]) + '</p>' +
       '<div class="dots">' + [0, 1, 2].map(function (i) { return '<span class="' + (i === UI.introStep ? 'on' : '') + '"></span>'; }).join('') + '</div>' +
-      '<button class="primary light" data-a="introNext">' + esc(UI.introStep < 2 ? t('introBtnNext') : t('introBtnStart')) + '</button></div>' +
+      '<button class="primary light" data-a="introNext">' + esc(t('introBtnNext')) + '</button></div>' +
       '<p class="muted small center">' + esc(t('disclaimer')) + '</p></main>';
   }
   function langSwitch() {
@@ -149,6 +156,7 @@
     };
     var html = '<main class="screen">' + (isSettings ? backLink('settings', t('settings')) : langSwitch()) +
       '<h1>' + esc(t('setupTitle')) + '</h1><p class="muted">' + esc(t('setupSub')) + '</p>' +
+      '<button class="link" data-a="' + (isSettings ? 'tab" data-to="why' : 'introWhy') + '">' + esc(t('whyLink')) + '</button>' +
       '<section class="card"><h2>' + esc(t('burstsTitle')) + '</h2><div class="note">' + t('vigorousBox') + '</div>' +
       [0, 1, 2].map(function (i) {
         return '<div class="slot"><label>' + esc(t('burst')) + ' ' + (i + 1) + '<input type="time" value="' + esc(d.times[i]) + '" data-in="time" data-i="' + i + '"></label>' +
@@ -183,6 +191,7 @@
     var h = '<main class="screen"><div class="row top"><div><div class="muted small">' + esc(longDate(td)) + '</div><h1>' + esc(t('tabToday')) + '</h1></div>' +
       '<button class="iconbtn" aria-label="' + esc(t('settings')) + '" data-a="go" data-to="settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>';
     if (UI.toast) h += '<div class="toast" role="status">' + esc(UI.toast) + '</div>';
+    if (nextCheck() === 0) h += '<section class="card dark"><div class="strong">' + esc(t('bcPromptTitle')) + '</div><p class="small soft">' + esc(S.checks.length ? t('bcPromptBody') : t('bcPromptFirst')) + '</p><button class="primary light" data-a="startBC">' + esc(t('bodyStart')) + '</button></section>';
     h += '<div class="row"><h2>' + esc(t('burstsToday')) + '</h2><span class="muted small nowrap">' + esc(t('ofBursts', { n: doneN })) + '</span></div><p class="muted small">' + esc(t('todayVigorous')) + '</p>';
     [0, 1, 2].forEach(function (i) {
       var e = exL(su.ex[i]), rec = dd.b && dd.b[i];
@@ -215,7 +224,9 @@
     var y = addDays(today(), -1), saved = peekDay(y) && peekDay(y).food;
     var h = '<section class="card"><div class="row"><h2>' + esc(t('yFood')) + '</h2><button class="link small" data-a="tab" data-to="food">' + esc(t('foodGuideLink')) + '</button></div>';
     if (saved && !UI.fdEdit) {
-      return h + '<div class="savedline">' + esc(t('foodSaved', { s: saved.score, p: saved.protein })) + '</div><button class="secondary" data-a="editFood">' + esc(t('editYesterday')) + '</button></section>';
+      return h + '<div class="savedline">' + esc(t('foodSaved', { s: saved.score + ' / 100', p: saved.protein })) + '</div>' +
+        '<button class="link small" data-a="toggleBreak">' + esc(UI.showBreak ? t('hideBreakdown') : t('showBreakdown')) + '</button>' + (UI.showBreak ? viewBreakdown(saved) : '') +
+        '<button class="secondary" data-a="editFood">' + esc(t('editYesterday')) + '</button></section>';
     }
     if (!UI.fd) UI.fd = saved ? JSON.parse(JSON.stringify(saved)) : freshFood();
     var f = UI.fd;
@@ -285,6 +296,8 @@
       var x = m[L()]; return '<div class="item"><div class="row"><span class="strong small">' + esc(x[0]) + '</span><span class="warn small strong right">' + esc(x[1]) + '</span></div><div class="small">' + esc(x[2]) + '</div></div>';
     }).join('') + '</section>';
     h += '<section class="card dark"><div class="lab mint">' + esc(t('gapsTitle')) + '</div>' + W.GAPS[L()].map(function (g) { return '<p><strong>' + esc(g[0]) + '</strong> <span class="soft">' + esc(g[1]) + '</span></p>'; }).join('') + '</section>';
+    h += '<section class="card"><div class="lab accent">' + esc(t('scoreTitle')) + '</div><p class="small">' + esc(t('scoreExplain')) + '</p>' +
+      Object.keys(W.SCORE_PARTS[L()]).map(function (k) { return '<div class="trow small"><span>' + esc(W.SCORE_PARTS[L()][k][0]) + '</span><span class="strong">' + (k === 'fv' ? 20 : 10) + '</span></div>'; }).join('') + '</section>';
     h += '<section class="card"><div class="lab">' + esc(t('plateTitle')) + '</div><p class="small">' + esc(t('plateIntro')) + '</p>' +
       [[t('carb'), 45, 65], [t('fat'), 20, 35], [t('prot'), 10, 35]].map(function (m) {
         return '<div class="macro"><div class="row small"><span class="strong">' + esc(m[0]) + '</span><span class="strong">' + m[1] + '–' + m[2] + ' %</span></div><div class="range"><div style="left:' + m[1] + '%;width:' + (m[2] - m[1]) + '%"></div></div></div>';
@@ -294,14 +307,16 @@
   }
 
   // ---------- why ----------
-  function viewWhy() {
-    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('whyTitle')) + '</h1><p class="muted small">' + esc(t('whySub')) + '</p>';
+  function viewWhy(onboard) {
+    var h = '<main class="screen">' + (onboard ? '<button class="back" data-a="introBack"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' + esc(t('back')) + '</button>' : backLink('today', t('tabToday'))) + '<h1>' + esc(t('whyTitle')) + '</h1><p class="muted small">' + esc(t('whySub')) + '</p>';
     W.WHY[L()].forEach(function (c, i) {
       var open = UI.why === i;
       h += '<section class="card acc' + (open ? ' open' : '') + '" id="why' + i + '"><button class="acch" aria-expanded="' + open + '" data-a="why" data-i="' + i + '"><span class="num">' + (i + 1) + '</span><span class="grow strong">' + esc(c[0]) + '</span><span aria-hidden="true">' + (open ? '−' : '+') + '</span></button>';
       if (open) h += '<div class="accb"><div class="lab">' + esc(t('sci')) + '</div><p class="small">' + esc(c[1]) + '</p><div class="lab">' + esc(t('means')) + '</div><p>' + esc(c[2]) + '</p><div class="todo"><div class="lab accent">' + esc(t('todo')) + '</div><p class="strong">' + esc(c[3]) + '</p></div></div>';
       h += '</section>';
     });
+    if (onboard) h += '<button class="primary" data-a="introNext">' + esc(t('continueSetup')) + '</button>';
+    else if (UI.whyFrom === 'today') h += '<button class="returnbar" data-a="go" data-to="today">‹ ' + esc(t('backToToday')) + '</button>';
     return h + '<p class="tiny muted">' + esc(t('disclaimer')) + '</p></main>';
   }
 
@@ -327,7 +342,8 @@
     var h = '<main class="screen"><h1>' + esc(t('progTitle')) + '</h1>';
     h += '<section class="card dark"><div class="lab mint">' + esc(t('weekAuto')) + '</div><p>' + esc(t('weekSummary', { b: last7.b, v: last7.vig, f: last7.food == null ? '–' : Math.round(last7.food), p: last7.prot == null ? '–' : Math.round(last7.prot), m: last7.mv })) + '</p></section>';
     var due = nextCheck();
-    h += '<button class="cta" data-a="startBC"><span>' + esc(due === 0 ? t('bodyDue') : t('bodyDueIn', { d: due })) + '</span><span class="mint">' + esc(due === 0 ? t('bodyStart') : t('bodyNow')) + ' →</span></button>';
+    h += due === 0 ? '<button class="cta" data-a="startBC"><span>' + esc(t('bodyDue')) + '</span><span class="mint">' + esc(t('bodyStart')) + ' →</span></button>'
+      : '<div class="cta light muted"><span>' + esc(t('bcNextOn', { date: fmtDate(addDays(today(), due)) })) + '</span><span class="small">' + esc(t('bodyDueIn', { d: due })) + '</span></div>';
     h += '<div class="lab">' + esc(t('effortTitle')) + '</div>';
     var tgt = protTarget();
     [[t('burstsDone'), wd.map(function (w) { return w.any ? w.b : null; }), 21, 15, t('burstsNote'), cur.b + ' / 21'],
@@ -418,7 +434,8 @@
     return '<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(t('logTitle')) + '"><div class="row"><div><div class="muted small">' + esc(fmtDate(l.d)) + '</div><h2 class="h2big">' + esc(t('sess')[l.k]) + '</h2></div><button class="round" aria-label="' + esc(t('close')) + '" data-a="closeLog">×</button></div>' +
       '<section class="card"><div class="strong">' + esc(t('minutes')) + '</div>' + stepper('logStep', 'min', l.min, '') + '</section>' +
       '<section class="card"><div class="strong">' + esc(t('effort')) + '</div><div class="grid5">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return opt(String(n), l.effort === n, false, 'logEffort', 'data-v="' + n + '"'); }).join('') + '</div></section>' +
-      (l.k === 'rec' ? '' : '<section class="card"><div class="strong">' + esc(unit) + '</div>' + stepper('logStep', 'num', l.num, '') + '</section>') +
+      (l.k === 'int' || l.k === 'str' ? '<section class="card"><div class="strong">' + esc(unit) + '</div>' + stepper('logStep', 'num', l.num, unit) + '</section>' :
+        l.k === 'rec' ? '' : '<section class="card"><label class="row"><span class="strong">' + esc(t('kmOpt')) + '</span><input class="short" type="number" inputmode="decimal" step="0.1" min="0" placeholder="–" value="' + (l.num == null ? '' : esc(l.num)) + '" data-in="km"></label><p class="small muted">' + esc(t('noGear')) + '</p></section>') +
       '<button class="primary" data-a="saveLog">' + esc(t('save')) + '</button></div></div>';
   }
   var PHASES = [['warm', 300]].concat([1, 2, 3, 4].reduce(function (a, r) { return a.concat([['hard', 240, r], ['easy', 180, r]]); }, [])).concat([['cool', 300]]);
@@ -450,7 +467,7 @@
   function render() {
     var scrollKeep = UI.keepScroll ? window.scrollY : null;
     var html;
-    if (!S.setup) html = UI.introStep < 3 ? viewIntro() : viewSetup(false);
+    if (!S.setup) html = UI.introStep < 3 ? viewIntro() : UI.introStep === 3 ? viewWhy(true) : viewSetup(false);
     else {
       maybeAdvance();
       var v = UI.sub || UI.tab;
@@ -468,7 +485,7 @@
   }
   function rerender() { UI.keepScroll = true; render(); }
   function go(to) {
-    UI.toast = '';
+    UI.toast = ''; UI.whyFrom = null;
     if (['today', 'food', 'why', 'progress'].indexOf(to) >= 0) { UI.tab = to; UI.sub = null; }
     else { if (to === 'editSetup') UI.draft = defaultDraft(); if (to === 'timer') UI.timerBack = UI.sub || 'today'; UI.sub = to; }
     render();
@@ -501,7 +518,9 @@
   // ---------- actions ----------
   var A = {
     lang: function (d) { S.lang = d.l; save(); rerender(); },
-    introNext: function () { UI.introStep++; if (UI.introStep >= 3) UI.draft = defaultDraft(); render(); },
+    introNext: function () { UI.introStep++; if (UI.introStep >= 4 && !UI.draft) UI.draft = defaultDraft(); render(); },
+    introBack: function () { UI.introStep = Math.max(0, UI.introStep - 1); render(); },
+    introWhy: function () { UI.introStep = 3; render(); },
     diet: function (d) { UI.draft.diet[d.k] = !UI.draft.diet[d.k]; if (d.k === 'vegan' && UI.draft.diet.vegan) UI.draft.diet.vegetarian = false; rerender(); },
     heartToggle: function () { UI.draft.heart = !UI.draft.heart; rerender(); },
     saveSetup: function () {
@@ -512,7 +531,7 @@
     },
     tab: function (d) { go(d.to); },
     go: function (d) { go(d.to); },
-    whyCard: function (d) { UI.why = +d.i; UI.tab = 'why'; UI.sub = null; render(); var el = document.getElementById('why' + d.i); if (el) el.scrollIntoView(); },
+    whyCard: function (d) { UI.why = +d.i; UI.tab = 'why'; UI.sub = null; UI.whyFrom = 'today'; render(); var el = document.getElementById('why' + d.i); if (el) el.scrollIntoView(); },
     why: function (d) { UI.why = UI.why === +d.i ? -1 : +d.i; rerender(); },
     openBurst: function (d) {
       var i = +d.i, rec = (peekDay(today()) || { b: [] }).b[i], last = lastResult(S.setup.ex[i], today());
@@ -520,7 +539,7 @@
     },
     closeSheet: function () { UI.sheet = null; rerender(); },
     talk: function (d) { UI.sheet.talk = +d.v; rerender(); },
-    rep: function (d) { UI.sheet.n = Math.max(0, (UI.sheet.n || 0) + (+d.d)); rerender(); },
+    rep: function (d) { UI.sheet.n = Math.max(0, (+UI.sheet.n || 0) + (+d.d)); rerender(); },
     saveBurst: function () {
       var s = UI.sheet, dd = day(today()), e = exL(S.setup.ex[s.i]);
       dd.b[s.i] = { ex: S.setup.ex[s.i], talk: s.talk == null ? 1 : s.talk, n: e[2] ? s.n : null, at: Date.now() };
@@ -531,17 +550,18 @@
     fbad: function (d) { UI.fd.bad[d.k] = !UI.fd.bad[d.k]; rerender(); },
     fsup: function (d) { UI.fd[d.k] = !UI.fd[d.k]; rerender(); },
     saveFood: function () {
-      var f = UI.fd; f.score = foodScore(f); f.protein = protTotal(f);
+      var f = UI.fd; f.score = foodScore(f); f.protein = protTotal(f); UI.showBreak = true;
       day(addDays(today(), -1)).food = f; save(); UI.fd = null; UI.fdEdit = false; rerender();
     },
+    toggleBreak: function () { UI.showBreak = !UI.showBreak; rerender(); },
     editFood: function () { UI.fdEdit = true; UI.fd = null; rerender(); },
-    startBC: function () { UI.bc = { step: 0, breath: null, chair: 12, beats: 36, wm: '', ws: '', o3: '' }; var p = S.checks[S.checks.length - 1]; if (p) { UI.bc.chair = p.chair; UI.bc.beats = Math.round(p.bpm / 2); } go('bodycheck'); },
+    startBC: function () { if (nextCheck() > 0) return; UI.bc = { step: 0, breath: null, chair: 12, beats: 36, wm: '', ws: '', o3: '' }; var p = S.checks[S.checks.length - 1]; if (p) { UI.bc.chair = p.chair; UI.bc.beats = Math.round(p.bpm / 2); } go('bodycheck'); },
     bcBreath: function (d) { UI.bc.breath = +d.v; rerender(); },
-    bcStep: function (d) { UI.bc[d.k] = Math.max(0, UI.bc[d.k] + (+d.d)); rerender(); },
+    bcStep: function (d) { UI.bc[d.k] = Math.max(0, (+UI.bc[d.k] || 0) + (+d.d)); rerender(); },
     chairTimer: function () { startShort('chair'); },
     pulseTimer: function () { startShort('pulse'); },
     bcNext: function (d) {
-      var b = UI.bc; stopTicker(); UI.timer = null;
+      var b = UI.bc; b.chair = +b.chair || 0; b.beats = +b.beats || 0; stopTicker(); UI.timer = null;
       if (b.step === 0 && b.breath == null) return;
       if (b.step === 3) {
         var walk = d.skip ? null : ((+b.wm || 0) * 60 + (+b.ws || 0)) || null, o3 = d.skip || b.o3 === '' ? null : +b.o3;
@@ -550,11 +570,11 @@
       }
       b.step++; render();
     },
-    openLog: function (d) { var plan = W.STAGES[S.heart.stage || 0].week[weekday(d.d)][+d.j]; UI.log = { d: d.d, k: d.k, j: +d.j, min: plan ? plan[1] : 30, effort: null, num: d.k === 'int' ? 4 : d.k === 'str' ? 3 : 3 }; rerender(); },
+    openLog: function (d) { var plan = W.STAGES[S.heart.stage || 0].week[weekday(d.d)][+d.j]; UI.log = { d: d.d, k: d.k, j: +d.j, min: plan ? plan[1] : 30, effort: null, num: d.k === 'int' ? 4 : d.k === 'str' ? 3 : null }; rerender(); },
     closeLog: function () { UI.log = null; rerender(); },
-    logStep: function (d) { var step = d.k === 'min' ? 5 : 1; UI.log[d.k] = Math.max(0, UI.log[d.k] + step * (+d.d)); rerender(); },
+    logStep: function (d) { var step = d.k === 'min' ? 5 : 1; UI.log[d.k] = Math.max(0, (+UI.log[d.k] || 0) + step * (+d.d)); rerender(); },
     logEffort: function (d) { UI.log.effort = +d.v; rerender(); },
-    saveLog: function () { var l = UI.log; hsDay(l.d)[l.k + l.j] = { min: l.min, effort: l.effort || 5, num: l.k === 'rec' ? null : l.num }; save(); UI.log = null; rerender(); },
+    saveLog: function () { var l = UI.log; hsDay(l.d)[l.k + l.j] = { min: +l.min || 0, effort: l.effort || 5, num: l.k === 'rec' ? null : l.num }; save(); UI.log = null; rerender(); },
     intToggle: function () {
       if (!UI.timer || UI.timer.kind !== 'int') UI.timer = { kind: 'int', idx: 0, left: PHASES[0][1], running: false, elapsed: 0 };
       var tm = UI.timer;
@@ -584,6 +604,9 @@
       lines.push('BEGIN:VEVENT', 'UID:healthspan-burst-' + (i + 1) + '@healthspan', 'DTSTAMP:' + stamp, 'DTSTART:' + d0 + 'T' + tm.replace(':', '') + '00', 'DURATION:PT3M', 'RRULE:FREQ=DAILY',
         'SUMMARY:' + name, 'DESCRIPTION:' + t('calDesc'), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + name, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
     });
+    var due = nextCheck(), dd = addDays(today(), due).replace(/-/g, ''), ct = t('calCheck');
+    lines.push('BEGIN:VEVENT', 'UID:healthspan-bodycheck@healthspan', 'DTSTAMP:' + stamp, 'DTSTART:' + dd + 'T' + S.setup.times[0].replace(':', '') + '00', 'DURATION:PT5M', 'RRULE:FREQ=WEEKLY;INTERVAL=4',
+      'SUMMARY:' + ct, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ct, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
     lines.push('END:VCALENDAR');
     var ics = lines.join('\r\n');
     var a = document.createElement('a');
@@ -593,6 +616,8 @@
 
   function onInput(e) {
     var el = e.target, k = el.dataset && el.dataset.in; if (!k) return;
+    if (k === 'num') { var o = { rep: UI.sheet, bcStep: UI.bc, logStep: UI.log }[el.dataset.ctx]; if (o) o[el.dataset.k] = el.value === '' ? null : Math.max(0, +el.value); if (e.type === 'change') setTimeout(rerender, 0); return; }
+    if (k === 'km') { if (UI.log) UI.log.num = el.value === '' ? null : Math.max(0, +el.value); return; }
     if (k === 'time') UI.draft.times[+el.dataset.i] = el.value || UI.draft.times[+el.dataset.i];
     else if (k === 'ex') { UI.draft.ex[+el.dataset.i] = el.value; rerender(); }
     else if (k === 'weight') { UI.draft.weight = el.value; var p = document.getElementById('ptarget'); if (p) p.textContent = t('proteinTarget', { g: Math.round((+el.value || 0) * 1.2) }); }
@@ -609,7 +634,7 @@
       var fn = A[el.dataset.a]; if (fn) { e.preventDefault(); fn(el.dataset, el); }
     });
     document.addEventListener('input', onInput);
-    document.addEventListener('change', function (e) { if (e.target.dataset && (e.target.dataset.in === 'ex' || e.target.dataset.in === 'import' || e.target.dataset.in === 'time')) onInput(e); });
+    document.addEventListener('change', function (e) { if (e.target.dataset && (e.target.dataset.in === 'ex' || e.target.dataset.in === 'import' || e.target.dataset.in === 'time' || e.target.dataset.in === 'num')) onInput(e); });
     render();
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
   });
