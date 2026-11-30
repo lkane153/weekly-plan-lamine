@@ -430,14 +430,15 @@
   }
   function viewPicker() {
     var k = UI.pick.k, f = listOf(k), q = UI.pick.q || '';
-    var GR = ['dish', 'veg', 'fruit', 'grain', 'starch', 'protein', 'plant', 'dairy', 'fat', 'drink', 'snack'];
+    var GR = ['veg', 'fruit', 'grain', 'starch', 'protein', 'plant', 'dairy', 'fat', 'drink', 'snack'];
     var h = '<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(t('addFood')) + '">' +
       '<div class="row"><h2 class="h2big">' + esc(k === 'pl' ? t('addPlanned') : t('addFood')) + '</h2><button class="round" aria-label="' + esc(t('close')) + '" data-a="closePick">×</button></div>' +
       '<input type="search" id="fsearch" placeholder="' + esc(t('searchFood')) + '" value="' + esc(q) + '" data-in="fsearch" autocomplete="off">';
     var meals = (S.meals || []);
+    h += '<p class="tiny muted">' + esc(t('mealHint')) + '</p>';
     if (meals.length) h += '<div class="lab">' + esc(t('myMeals')) + '</div><div class="chips">' + meals.map(function (m, i) { return '<button class="opt" data-a="addMeal" data-i="' + i + '" data-fname="' + esc(m.n.toLowerCase()) + '">+ ' + esc(m.n) + '</button>'; }).join('') + '</div>';
     GR.forEach(function (g) {
-      var list = W.FOODS.filter(function (x) { return x.grp === g && foodOk(x); }); if (!list.length) return;
+      var list = W.FOODS.filter(function (x) { return x.grp === g && !x.hide && foodOk(x); }); if (!list.length) return;
       h += '<div class="lab fgrp" data-grp="' + g + '">' + esc(t('grp_' + g)) + '</div>' + list.map(function (x) {
         return '<button class="frow" data-a="fadd" data-id="' + x.id + '" data-g="' + g + '" data-fname="' + esc((x.en + ' ' + x.fr).toLowerCase()) + '"><span class="grow"><span class="strong small">' + esc(fname(x)) + '</span><span class="tiny muted">' + esc(L() === 'fr' ? x.uf : x.ue) + ' · ' + x.k + ' kcal · ' + fmt1(x.p) + ' g ' + esc(t('protShort')) + '</span></span><span class="plus">+</span></button>';
       }).join('');

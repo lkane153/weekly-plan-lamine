@@ -17,7 +17,7 @@ for i, (rec, g, en, fr, ue, uf, tags, ex) in RECIPES.items():
         for k in per: per[k] += p[k] * w / tot
     t = dict(tags)
     if 'fv' in t: t['fv'] = round(g * t['fv'])
-    out.append(dict(id=i, en=en, fr=fr, ue=ue, uf=uf, g=g, grp='dish', t=t, x=ex, src='Recipe estimate (au-senegal.com proportions), USDA SR28 ingredients', **vals(per, g)))
+    out.append(dict(id=i, en=en, fr=fr, ue=ue, uf=uf, g=g, grp='dish', hide=1, t=t, x=ex, src='Recipe estimate (au-senegal.com proportions), USDA SR28 ingredients', **vals(per, g)))
 assert len(set(o['id'] for o in out)) == len(out)
 js = 'window.FOODS = ' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n'
 open('/home/claude/food/foods.js', 'w').write(js)
