@@ -130,7 +130,7 @@
       var L = W.LIB[id], uni = L.u, d = DOSE[id];
       var isMain = MAIN_PATS[slot], sc = isMain ? main : acc;
       var o = { id: id, name: L.n, setsLabel: d || ((isMain ? sets : aSets) + ' × ' + sc[1]), repsLabel: '', rest: sc[2], tempo: '2-1-2', breathe: 'exhale on the effort', tip: L.p, bodyweight: !L.e.filter(function (x) { return x !== 'bands' && x !== 'bench' && x !== 'pull-up bar'; }).length, timed: !!TIMED[id] };
-      if (uni && side) { o.asymmetric = true; o.side = { en: '+1 set on the ' + side + ' side (the side you said feels different).', fr: '+1 série côté ' + (side === 'left' ? 'gauche' : 'droit') + ' (le côté que vous trouvez différent).' }; }
+      if (uni && side) { o.asymmetric = true; o.weak = side; o.side = { en: '+1 set on the ' + side + ' side (the side you said feels different).', fr: '+1 série côté ' + (side === 'left' ? 'gauche' : 'droit') + ' (le côté que vous trouvez différent).' }; }
       return o;
     }
     function slotEx(pat, alt) {

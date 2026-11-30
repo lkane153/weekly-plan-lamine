@@ -637,9 +637,22 @@
         : '<button class="primary" data-a="go" data-to="session">▶ ' + esc(t('openSession')) + '</button>') + '</section>';
     return h;
   }
+  function secOf(s) { var m = String(s || '').match(/(\d+)(?:\s*[–-]\s*\d+)?\s*s(?:ec)?\b/); return m ? +m[1] : 0; }
+  function setPlan(ex) {
+    var s = String(ex.setsLabel || ''), m = s.match(/(\d+)\s*[RD]\s*\/\s*(\d+)\s*[LG]/);
+    if (m) return [['R', +m[1]], ['L', +m[2]]];
+    var n = Math.min(6, +((s.match(/\d+/) || [3])[0]) || 3);
+    if (ex.asymmetric) { var wk = ex.weak || (S.answers || {}).side; return [['R', n + (wk === 'right' ? 1 : 0)], ['L', n + (wk === 'left' ? 1 : 0)]]; }
+    return [['', n]];
+  }
+  function lastSet(name, key) {
+    var ds = Object.keys(S.plan || {}).filter(function (d) { return d < today(); }).sort().reverse();
+    for (var i = 0; i < ds.length; i++) { var e = ((S.plan[ds[i]].ex || {})[name] || {}).sets; if (e && e[key] && (e[key].w != null || e[key].r != null)) return e[key]; }
+    return null;
+  }
   function exCard(ex, key) {
-    var v = (plog(today()).ex || {})[ex.name] || {};
-    var inp = function (f, lab, step) { return '<label class="setg"><span>' + esc(lab) + '</span><input type="number" inputmode="decimal" step="' + (step || 1) + '" value="' + (v[f] == null ? '' : esc(v[f])) + '" placeholder="–" data-in="setv" data-ex="' + esc(ex.name) + '" data-f="' + f + '"></label>'; };
+    var v = (plog(today()).ex || {})[ex.name] || {}, sets = v.sets || {};
+    var timed = !!ex.timed, hold = timed ? (secOf(ex.repsLabel) || secOf(ex.setsLabel) || 30) : 0, bw = !!ex.bodyweight;
     var h = '<section class="card ex"><div class="row"><span class="strong">' + esc(ex.name) + '</span><span class="small accent strong nowrap">' + esc(ex.setsLabel) + (ex.rest && ex.rest !== '—' ? ' · ' + esc(ex.rest) : '') + '</span></div>' +
       plainOf(ex.name) + figOf(ex.name);
     if (ex.repsLabel) h += '<div class="small accent strong">' + esc(ex.repsLabel) + '</div>';
@@ -647,11 +660,18 @@
     if (ex.side) h += '<div class="note small">' + esc(ex.side) + '</div>';
     if (ex.tip) h += '<details class="small"><summary class="accent">' + esc(t('howTo')) + '</summary><p>' + esc(ex.tip) + '</p></details>';
     if (ex.ladder) h += ladderBox(ex.ladder);
-    if (ex.asymmetric) h += '<div class="sets">' + (ex.bodyweight ? '' : inp('wR', t('wR'), 0.5) + inp('wL', t('wL'), 0.5)) + inp('rR', t('rR')) + inp('rL', t('rL')) + inp('sets', t('setsDone')) + '</div>';
-    else if (ex.bodyweight && ex.timed) h += '<div class="sets">' + inp('time', t('timeSet')) + inp('sets', t('setsDone')) + '</div>';
-    else if (ex.bodyweight) h += '<div class="sets">' + inp('reps', t('repsDone')) + inp('sets', t('setsDone')) + '</div>';
-    else h += '<div class="sets">' + inp('w', t('weightKgShort'), 0.5) + inp('reps', t('repsDone')) + inp('sets', t('setsDone')) + '</div>';
-    return h + '</section>';
+    var cols = bw ? ' bw' : '';
+    h += '<div class="settab"><div class="setrow hd' + cols + '"><span>' + esc(t('setH')) + '</span>' + (bw ? '' : '<span>kg</span>') + '<span>' + esc(timed ? t('secH') : t('repsH')) + '</span><span></span></div>';
+    setPlan(ex).forEach(function (g) {
+      for (var i = 1; i <= g[1]; i++) {
+        var k = g[0] + i, c = sets[k] || {}, p = lastSet(ex.name, k) || {}, ok = !!c.ok;
+        var cell = function (f, step) { return '<input type="number" inputmode="decimal" step="' + step + '" value="' + (c[f] == null ? '' : esc(c[f])) + '" placeholder="' + (p[f] == null ? '–' : esc(dec(p[f]))) + '" data-in="setcell" data-ex="' + esc(ex.name) + '" data-k="' + k + '" data-f="' + f + '" aria-label="' + esc(k + ' ' + f) + '">'; };
+        h += '<div class="setrow' + cols + (ok ? ' ok' : '') + '"><span class="strong small">' + esc(g[0] ? (g[0] === 'R' ? t('sideR') : t('sideL')) + ' ' + i : i) + '</span>' + (bw ? '' : cell('w', 0.5)) +
+          (timed ? '<span class="holdc">' + cell('r', 5) + '<button class="pill sm" data-a="hold" data-s="' + (c.r || p.r || hold) + '" aria-label="' + esc(t('holdT')) + '">▶</button></span>' : cell('r', 1)) +
+          '<button class="tick' + (ok ? ' on' : '') + '" aria-pressed="' + ok + '" aria-label="' + esc(t('done')) + '" data-a="setTick" data-ex="' + esc(ex.name) + '" data-k="' + k + '" data-rest="' + (secOf(ex.rest) || 60) + '">✓</button></div>';
+      }
+    });
+    return h + '<p class="tiny muted">' + esc(t('setHint')) + '</p></div></section>';
   }
   function ladderBox(ld) {
     var cur = ladderStep(ld);
@@ -663,9 +683,9 @@
       }).join('') + '<p class="tiny muted">' + esc(ld.move) + ' ' + esc(t('tapStep')) + '</p></div>';
   }
   function itemCard(m, extra) {
-    var done = !!((plog(today()).items || {})[m.name]);
+    var done = !!((plog(today()).items || {})[m.name]), lab = extra || m.dur || '', hs = secOf(m.dur || lab);
     return '<section class="card ex' + (done ? ' isdone' : '') + '"><div class="row"><span class="strong">' + esc(m.name) + '</span><button class="tick' + (done ? ' on' : '') + '" aria-pressed="' + done + '" aria-label="' + esc(t('done')) + '" data-a="itemTick" data-k="' + esc(m.name) + '">✓</button></div>' +
-      '<div class="small accent strong">' + esc(extra || m.dur || '') + '</div>' + plainOf(m.name) + figOf(m.name) + (m.note ? '<details class="small"><summary class="accent">' + esc(t('howTo')) + '</summary><p>' + esc(m.note) + '</p></details>' : '') + '</section>';
+      '<div class="row"><span class="small accent strong">' + esc(lab) + '</span>' + (hs ? '<button class="pill sm" data-a="hold" data-s="' + hs + '">▶ ' + hs + ' s</button>' : '') + '</div>' + plainOf(m.name) + figOf(m.name) + (m.note ? '<details class="small"><summary class="accent">' + esc(t('howTo')) + '</summary><p>' + esc(m.note) + '</p></details>' : '') + '</section>';
   }
   function footBlock(dn, full) {
     var info = W.WP.FOOT_DAY_TYPE[dn]; if (!info) return '';
@@ -771,7 +791,7 @@
       if (UI.sheet) html += viewBurstSheet();
       if (UI.log) html += viewLogSheet();
     }
-    root.innerHTML = html;
+    root.innerHTML = html + rtHTML();
     document.documentElement.lang = L();
     document.body.classList.toggle('noscroll', !!(UI.sheet || UI.log || UI.btimer || UI.walk));
     if (scrollKeep != null) window.scrollTo(0, scrollKeep); else window.scrollTo(0, 0);
@@ -779,6 +799,7 @@
   }
   function rerender() { UI.keepScroll = true; render(); }
   function go(to) {
+    if (to !== 'session') rtEnd();
     UI.toast = ''; UI.whyFrom = null;
     if (['today', 'food', 'why', 'progress', 'me'].indexOf(to) >= 0) { UI.tab = to; UI.sub = null; }
     else { if (to === 'editSetup') UI.draft = defaultDraft(); if (to === 'timer') UI.timerBack = UI.sub || 'today'; UI.sub = to; }
@@ -798,6 +819,23 @@
     } catch (e) {}
   }
   function stopTicker() { if (ticker) { clearInterval(ticker); ticker = null; } }
+
+  // ---------- rest / hold timer bar ----------
+  var rtTicker = null;
+  function rtHTML() { var r = UI.rt; if (!r) return ''; return '<div class="rtbar ' + r.kind + '" id="rtbar"><span class="strong">' + esc(r.kind === 'hold' ? t('holdT') : t('restT')) + '</span><span class="rtv" id="rtv">' + mmss(r.left) + '</span><button class="pill sm" data-a="rtAdd">+15 s</button><button class="pill sm" data-a="rtStop">' + esc(t('skipT')) + '</button></div>'; }
+  function mmss(n) { return Math.floor(n / 60) + ':' + pad(n % 60); }
+  function rtStart(kind, sec) {
+    if (rtTicker) clearInterval(rtTicker);
+    UI.rt = { kind: kind, left: sec }; beep(1); keepAwake(true);
+    var old = document.getElementById('rtbar'); if (old) old.remove(); root.insertAdjacentHTML('beforeend', rtHTML());
+    rtTicker = setInterval(function () {
+      if (!UI.rt) { clearInterval(rtTicker); rtTicker = null; return; }
+      UI.rt.left--; var el = document.getElementById('rtv'); if (el) el.textContent = mmss(Math.max(0, UI.rt.left));
+      if (UI.rt.left <= 3 && UI.rt.left > 0) beep(1);
+      if (UI.rt.left <= 0) { beep(3); rtEnd(); }
+    }, 1000);
+  }
+  function rtEnd() { if (rtTicker) clearInterval(rtTicker); rtTicker = null; UI.rt = null; keepAwake(false); var b = document.getElementById('rtbar'); if (b) b.remove(); }
   function startShort(kind) {
     stopTicker(); UI.timer = { kind: kind, left: 30 }; beep(1); rerender();
     ticker = setInterval(function () { UI.timer.left--; if (UI.timer.left <= 0) { stopTicker(); UI.timer.left = 0; beep(3); } rerender(); }, 1000);
@@ -859,6 +897,15 @@
     },
     batDone: function () { plog(today()).bat = true; save(); rerender(); },
     ladder: function (d) { if (!S.ladders) S.ladders = {}; S.ladders[d.k] = +d.v; save(); rerender(); },
+    setTick: function (d) {
+      var l = plog(today()); l.ex = l.ex || {}; var e = l.ex[d.ex] = l.ex[d.ex] || {}; e.sets = e.sets || {}; var c = e.sets[d.k] = e.sets[d.k] || {};
+      c.ok = !c.ok;
+      if (c.ok) { var p = lastSet(d.ex, d.k) || {}; if (c.w == null && p.w != null) c.w = p.w; if (c.r == null && p.r != null) c.r = p.r; }
+      save(); rerender(); if (c.ok) rtStart('rest', +d.rest || 60);
+    },
+    hold: function (d) { rtStart('hold', +d.s || 30); },
+    rtAdd: function () { if (UI.rt) { UI.rt.left += 15; var el = document.getElementById('rtv'); if (el) el.textContent = mmss(UI.rt.left); } },
+    rtStop: function () { rtEnd(); },
     itemTick: function (d) { var l = plog(today()); l.items = l.items || {}; l.items[d.k] = !l.items[d.k]; save(); rerender(); },
     footPhase: function (d) { S.footPhase = Math.max(0, Math.min(2, (S.footPhase || 0) + (+d.d))); save(); rerender(); },
     planDone: function () { var l = plog(today()), wo = planDay(today()); l.done = true; l.type = wo.type; l.session = wo.session || null; save(); UI.sub = null; UI.tab = 'today'; UI.toast = t('sessionLogged'); render(); },
@@ -943,6 +990,7 @@
   function onInput(e) {
     var el = e.target, k = el.dataset && el.dataset.in; if (!k) return;
     if (k === 'num') { var o = { rep: UI.sheet, bcStep: UI.bc, logStep: UI.log, walkStep: UI.walk }[el.dataset.ctx]; if (o) o[el.dataset.k] = el.value === '' ? null : Math.max(0, +el.value); if (e.type === 'change') setTimeout(rerender, 0); return; }
+    if (k === 'setcell') { var l2 = plog(today()); l2.ex = l2.ex || {}; var e2 = l2.ex[el.dataset.ex] = l2.ex[el.dataset.ex] || {}; e2.sets = e2.sets || {}; var c2 = e2.sets[el.dataset.k] = e2.sets[el.dataset.k] || {}; c2[el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
     if (k === 'setv') { var l = plog(today()); l.ex = l.ex || {}; l.ex[el.dataset.ex] = l.ex[el.dataset.ex] || {}; l.ex[el.dataset.ex][el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
     if (k === 'km') { if (UI.log) UI.log.num = el.value === '' ? null : Math.max(0, +el.value); return; }
     if (k === 'time') UI.draft.times[+el.dataset.i] = el.value || UI.draft.times[+el.dataset.i];
