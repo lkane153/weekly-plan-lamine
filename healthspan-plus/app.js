@@ -391,6 +391,7 @@
     var T = { k: 0, p: 0, c: 0, f: 0, sf: 0, fb: 0, fv: 0, wg: 0, leg: 0, fish: 0, red: 0, proc: 0, upf: 0, sug: 0, alc: 0, fsug: 0 };
     var add = function (x, q) { if (!x || !q) return; ['k', 'p', 'c', 'f', 'sf', 'fb'].forEach(function (k) { T[k] += x[k] * q; }); Object.keys(x.t).forEach(function (k) { T[k] += x.t[k] * q; }); };
     CATROWS.forEach(function (k) { add(cat(k), (f.c || {})[k] || 0); });
+    myFoods().forEach(function (m) { add(mfCat(m), (f.c || {})[m.id] || 0); });
     LIMITS.forEach(function (k) { if ((f.bad || {})[k]) add(cat(k), 1); });
     return T;
   }
@@ -428,6 +429,38 @@
     if (k === 'veg') return a.veg + '+'; if (k === 'ofish') return t('aimOfish'); if (k === 'red') return '≤1'; if (k === 'sfat') return '≤1'; if (k === 'pp') return t('aimPp'); if (k === 'avo') return t('aimOpt'); if (k === 'fsug') return t('aimTsp', { n: fsugTsp() });
     return String(a[k]);
   }
+  // ---------- my foods: each person's own items, macros from the label ----------
+  var MF_TAGS = ['fv', 'wg', 'leg', 'fish', 'fsug'];
+  function myFoods() { return S.myFoods || []; }
+  function mfCat(m) {
+    var t0 = {}, g = m.tags || {};
+    if (g.fv) t0.fv = 80; if (g.wg) t0.wg = 50; if (g.leg) t0.leg = 1; if (g.fish) t0.fish = 1; if (g.fsug) t0.fsug = +m.sg || 5;
+    return { k: +m.k || 0, p: +m.p || 0, c: +m.c || 0, f: +m.f || 0, sf: +m.sf || 0, fb: +m.fb || 0, t: t0 };
+  }
+  function mfRows(f, dkey) {
+    return myFoods().map(function (m) {
+      var c = (f.c || {})[m.id] || 0, sub = [m.por, (+m.k || 0) + ' kcal', dec(+m.p || 0) + ' g ' + t('protShort')].filter(Boolean).join(' · ');
+      return '<div class="prow"><div class="grow"><div class="strong small">' + esc(m.n) + ' <span class="tiny accent">' + esc(t('mfMine')) + '</span></div><div class="tiny muted">' + esc(sub) + '</div></div>' +
+        '<button class="round sm" aria-label="− ' + esc(m.n) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + m.id + '" data-v="-1">−</button><span class="cnt">' + c + '</span>' +
+        '<button class="round sm solid" aria-label="+ ' + esc(m.n) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + m.id + '" data-v="1">+</button></div>';
+    }).join('') + '<button class="link small" data-a="mfNew">+ ' + esc(t('mfAdd')) + '</button>';
+  }
+  function viewMfSheet() {
+    var m = UI.mf, num = function (k, lab, req) { return '<label class="small">' + esc(lab) + (req ? '' : ' <span class="muted">(' + esc(t('optional')) + ')</span>') + '<input type="number" inputmode="decimal" step="0.1" min="0" value="' + (m[k] == null || m[k] === '' ? '' : esc(m[k])) + '" data-in="mf" data-k="' + k + '"></label>'; };
+    return '<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(t('mfTitle')) + '"><div class="row"><h2 class="h2big">' + esc(m.id ? t('mfEditTitle') : t('mfTitle')) + '</h2><button class="round" aria-label="' + esc(t('close')) + '" data-a="mfCancel">×</button></div>' +
+      '<p class="small muted">' + esc(t('mfIntro')) + '</p>' +
+      '<label class="small">' + esc(t('mfName')) + '<input type="text" value="' + esc(m.n || '') + '" placeholder="' + esc(t('mfNamePh')) + '" data-in="mf" data-k="n"></label>' +
+      '<label class="small">' + esc(t('mfPor')) + '<input type="text" value="' + esc(m.por || '') + '" placeholder="' + esc(t('mfPorPh')) + '" data-in="mf" data-k="por"></label>' +
+      '<div class="lab">' + esc(t('mfPer')) + '</div><div class="grid2">' + num('k', 'kcal', 1) + num('p', t('mfP'), 1) + num('c', t('mfC'), 1) + num('f', t('mfF'), 1) + num('sf', t('mfSf')) + num('fb', t('mfFb')) + num('sg', t('mfSg')) + '</div>' +
+      '<div class="lab">' + esc(t('mfCounts')) + '</div><div class="chips">' + MF_TAGS.map(function (k) { return opt(t('mfTag_' + k), !!(m.tags || {})[k], false, 'mfTag', 'data-k="' + k + '"'); }).join('') + '</div>' +
+      '<p class="tiny muted">' + esc(t('mfScoreNote')) + '</p>' + (UI.mfErr ? '<p class="small" style="color:var(--warn)">' + esc(t('mfErr')) + '</p>' : '') +
+      '<button class="primary" data-a="mfSave">' + esc(t('save')) + '</button>' + (m.id ? '<button class="danger" data-a="mfDel" data-k="' + m.id + '">' + esc(t('mfDelete')) + '</button>' : '') + '</div></div>';
+  }
+  function mfSettings() {
+    var L2 = myFoods();
+    return '<section class="card"><h2>' + esc(t('mfListTitle')) + '</h2>' + (L2.length ? L2.map(function (m) { return '<div class="trow small"><span>' + esc(m.n) + (m.por ? ' <span class="muted">· ' + esc(m.por) + '</span>' : '') + '</span><button class="link small" data-a="mfEdit" data-k="' + m.id + '">' + esc(t('edit')) + '</button></div>'; }).join('') : '<p class="small muted">' + esc(t('mfNone')) + '</p>') +
+      '<button class="secondary" data-a="mfNew">+ ' + esc(t('mfAdd')) + '</button></section>';
+  }
   function catEditor(f, dkey) {
     var a = catAims(), noMeat = diet().vegetarian || diet().vegan, noFish = noMeat || diet().fishallergy;
     var rows = CATROWS.filter(function (k) {
@@ -443,7 +476,7 @@
         '<button class="round sm" aria-label="− ' + esc(lab[0]) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + k + '" data-v="-1">−</button><span class="cnt">' + c + '</span>' +
         '<button class="round sm solid" aria-label="+ ' + esc(lab[0]) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + k + '" data-v="1">+</button></div>' +
         (k === 'veg' ? '<div class="prow"><div class="grow"></div>' + opt(t('lgTick'), !!f.lg, true, 'fsup2', 'data-d="' + dkey + '" data-k="lg"') + '</div>' : '');
-    }).join('');
+    }).join('') + mfRows(f, dkey);
     var fo = f.fast || 'none';
     h += '<div class="lab">' + esc(t('fastLab')) + '</div><div class="chips">' + [['none', t('fastNone')], ['16:8', '16:8'], ['18:6', '18:6'], ['omad', t('fastOmad')], ['other', t('otherOpt')]].map(function (x) { return opt(x[1], fo === x[0], false, 'ffast', 'data-d="' + dkey + '" data-v="' + x[0] + '"'); }).join('') + '</div>' +
       (fo === 'other' ? '<input type="text" value="' + esc(f.fastOther || '') + '" placeholder="' + esc(t('fastOtherPh')) + '" data-in="ffastother" data-d="' + dkey + '">' : '');
@@ -753,6 +786,7 @@
         '<div class="lab">' + esc(t('eveTitle')) + '</div><p class="small muted">' + esc(t('eveBody')) + '</p><div class="row"><div class="opts narrow">' + opt(t('eveOff'), !S.setup.eveOn, false, 'eveSet', 'data-v="0"') + opt(t('eveOn'), !!S.setup.eveOn, false, 'eveSet', 'data-v="1"') + '</div></div>' + (S.setup.eveOn ? '<label class="row">' + esc(t('eveTime')) + '<input type="time" class="short wide" value="' + esc(S.setup.eveTime || '21:00') + '" data-in="evetime"></label>' : '') +
         '<p class="small muted">' + esc(t('pushPrivacy')) + '</p><p class="small">' + esc(t('calBody')) + '</p><button class="secondary" data-a="ics">' + esc(t('calBtn')) + '</button></section>' +
       '<section class="card"><h2>' + esc(t('installTitle')) + '</h2><p class="small">' + esc(t('installBody')) + '</p></section>' +
+      mfSettings() +
       '<section class="card"><h2>' + esc(t('dataTitle')) + '</h2><p class="small">' + esc(t('dataBody')) + '</p><button class="secondary" data-a="export">' + esc(t('exportBtn')) + '</button>' +
       '<label class="secondary filebtn">' + esc(t('importBtn')) + '<input type="file" accept="application/json,.json" data-in="import" hidden></label><button class="danger" data-a="reset">' + esc(t('resetBtn')) + '</button></section>' +
       '<p class="tiny muted">' + esc(t('disclaimer')) + '</p></main>';
@@ -1110,11 +1144,12 @@
       if (UI.walk) html += viewWalkSheet();
       if (UI.sheet) html += viewBurstSheet();
       if (UI.log) html += viewLogSheet();
+      if (UI.mf) html += viewMfSheet();
     }
     if (UI.rt && UI.sub !== 'session' && UI.sub !== 'block') rtEnd();
     root.innerHTML = html + rtHTML();
     document.documentElement.lang = L();
-    document.body.classList.toggle('noscroll', !!(UI.pick || UI.sheet || UI.log || UI.btimer || UI.walk));
+    document.body.classList.toggle('noscroll', !!(UI.mf || UI.pick || UI.sheet || UI.log || UI.btimer || UI.walk));
     if (scrollKeep != null) window.scrollTo(0, scrollKeep); else window.scrollTo(0, 0);
     UI.keepScroll = false;
   }
@@ -1216,6 +1251,19 @@
     fsup: function (d) { UI.fd[d.k] = !UI.fd[d.k]; rerender(); },
     fcat: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.c[d.k] = Math.max(0, (f.c[d.k] || 0) + (+d.v)); save(); rerender(); },
     fbad2: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.bad = f.bad || {}; f.bad[d.k] = !f.bad[d.k]; save(); rerender(); },
+    mfNew: function () { UI.mf = { tags: {} }; UI.mfErr = false; rerender(); },
+    mfEdit: function (d) { var m = myFoods().filter(function (x) { return x.id === d.k; })[0]; if (m) { UI.mf = JSON.parse(JSON.stringify(m)); UI.mf.tags = UI.mf.tags || {}; UI.mfErr = false; rerender(); } },
+    mfCancel: function () { UI.mf = null; rerender(); },
+    mfTag: function (d) { UI.mf.tags[d.k] = !UI.mf.tags[d.k]; rerender(); },
+    mfSave: function () {
+      var m = UI.mf; m.n = String(m.n || '').trim();
+      if (!m.n || ['k', 'p', 'c', 'f'].some(function (k) { return m[k] === '' || m[k] == null || isNaN(+m[k]); })) { UI.mfErr = true; rerender(); return; }
+      ['k', 'p', 'c', 'f', 'sf', 'fb', 'sg'].forEach(function (k) { m[k] = m[k] === '' || m[k] == null ? null : Math.max(0, +m[k]); });
+      if (!S.myFoods) S.myFoods = [];
+      if (m.id) S.myFoods = S.myFoods.map(function (x) { return x.id === m.id ? m : x; }); else { m.id = 'u' + Date.now().toString(36); S.myFoods.push(m); }
+      UI.mf = null; UI.mfErr = false; save(); rerender();
+    },
+    mfDel: function (d) { S.myFoods = myFoods().filter(function (x) { return x.id !== d.k; }); UI.mf = null; save(); rerender(); },
     fsup2: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f[d.k] = !f[d.k]; save(); rerender(); },
     saveDay: function (d) {
       var dd = d.d === 'y' ? addDays(today(), -1) : today(), f = foodOf(dd); f.draft = false; f.score = foodScore(f); f.protein = Math.round(sumCats(f).p);
@@ -1346,6 +1394,7 @@
     if (e.target.dataset && e.target.dataset.in === 'ffastother') { var ff = foodOf(e.target.dataset.d === 'y' ? addDays(today(), -1) : today()); ff.fastOther = e.target.value; S.lastFastOther = e.target.value; if (e.target.dataset.d === 'y') { var ft2 = foodOf(today()); if (!isSaved(ft2) && ft2.fast === 'other' && !ft2.fastOther) ft2.fastOther = e.target.value; } save(); return; }
     if (e.target.dataset && e.target.dataset.in === 'evetime') { S.setup.eveTime = e.target.value || '21:00'; save(); syncPush(); return; }
     var el = e.target, k = el.dataset && el.dataset.in; if (!k) return;
+    if (k === 'mf') { if (UI.mf) UI.mf[el.dataset.k] = el.value; return; }
     if (k === 'num') { var o = { rep: UI.sheet, bcStep: UI.bc, logStep: UI.log, walkStep: UI.walk }[el.dataset.ctx]; if (o) o[el.dataset.k] = el.value === '' ? null : Math.max(0, +el.value); if (e.type === 'change') setTimeout(rerender, 0); return; }
     if (k === 'setcell') { var l2 = plog(today()); l2.ex = l2.ex || {}; var e2 = l2.ex[el.dataset.ex] = l2.ex[el.dataset.ex] || {}; e2.sets = e2.sets || {}; if (el.dataset.u) e2.u = el.dataset.u; var c2 = e2.sets[el.dataset.k] = e2.sets[el.dataset.k] || {}; c2[el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
     if (k === 'setv') { var l = plog(today()); l.ex = l.ex || {}; l.ex[el.dataset.ex] = l.ex[el.dataset.ex] || {}; l.ex[el.dataset.ex][el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
