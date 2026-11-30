@@ -56,7 +56,7 @@ window.T = {
     bcTitle: 'Body check', bcSub: 'Every 4 weeks · about 3 minutes (+ optional walk)',
     bc5: 'OPTIONAL', bc1: 'STAIR TEST', bc1Body: 'Climb 2 flights of stairs at your burst pace. At the top, rate how out of breath you are.', bc1Scale: '1 = barely, 10 = can\'t speak at all', bc1Lower: 'Lower over time means your fitness is improving.',
     bc2: 'CHAIR STAND, 30 SECONDS', bc2Body: 'Sit in the middle of a firm chair without armrests, feet flat, arms crossed on your chest. Stand up fully and sit back down as many times as you can in 30 seconds.', bc2Higher: 'Higher over time means stronger legs.', stands: 'stands', startTimer: 'Start 30 s timer',
-    bc3: 'RESTING PULSE', bc3Body: 'Sit quietly for 5 minutes, ideally in the morning. Put two fingers on the inside of your wrist below the thumb. Count the beats for 30 seconds.', beatsIn30: 'beats in 30 s = {b} per minute', bc3Lower: 'Lower over time usually means a fitter heart.',
+    bc3: 'RESTING PULSE', bc3Body: 'Do this first, before any effort. Sit quietly for 5 minutes, ideally in the morning, then count your beats for 30 seconds.', pulseWristBtn: 'Wrist', pulseNeckBtn: 'Neck', pulseWrist: 'Two fingers on the inside of your wrist, just below the base of the thumb.', pulseNeck: 'Two fingers on the side of your neck, in the soft groove beside the windpipe, just under the jaw. Press lightly and use one side only.', beatsIn30: 'beats in 30 s = {b} per minute', bc3Lower: 'Lower over time usually means a fitter heart.',
     bc4: 'OPTIONAL', walkTest: '1.6 km brisk walk', walkBody: 'On a flat route you can repeat (about 1.6 km / 1 mile), walk as fast as you can. Enter your time.', minSec: 'min : sec', o3Lab: 'Omega-3 index from a lab test', skip: 'Skip',
     bcResults: 'RESULTS', firstCheck: 'First check: this is your baseline.', better: 'better', seeProgress: 'See my progress',
     bcSrc: 'Chair stand: CDC STEADI protocol. Walk: Rockport one-mile walk test (Kline et al., 1987).',
@@ -186,7 +186,7 @@ window.T = {
     bcTitle: 'Bilan', bcSub: 'Toutes les 4 semaines · environ 3 minutes (+ marche facultative)',
     bc5: 'FACULTATIF', bc1: 'TEST DES ESCALIERS', bc1Body: 'Montez 2 étages au rythme de vos efforts. En haut, notez votre essoufflement.', bc1Scale: '1 = à peine, 10 = impossible de parler', bc1Lower: 'Une note qui baisse avec le temps = une meilleure forme.',
     bc2: 'LEVER DE CHAISE, 30 SECONDES', bc2Body: 'Asseyez-vous au milieu d\'une chaise stable sans accoudoirs, pieds à plat, bras croisés sur la poitrine. Levez-vous complètement et rasseyez-vous autant de fois que possible en 30 secondes.', bc2Higher: 'Un nombre qui monte avec le temps = des jambes plus fortes.', stands: 'levers', startTimer: 'Lancer le minuteur 30 s',
-    bc3: 'POULS AU REPOS', bc3Body: 'Restez assis au calme 5 minutes, de préférence le matin. Posez deux doigts à l\'intérieur du poignet, sous le pouce. Comptez les battements pendant 30 secondes.', beatsIn30: 'battements en 30 s = {b} par minute', bc3Lower: 'Un pouls qui baisse avec le temps indique en général un cœur en meilleure forme.',
+    bc3: 'POULS AU REPOS', bc3Body: 'À faire en premier, avant tout effort. Restez assis au calme 5 minutes, de préférence le matin, puis comptez vos battements pendant 30 secondes.', pulseWristBtn: 'Poignet', pulseNeckBtn: 'Cou', pulseWrist: 'Deux doigts à l\'intérieur du poignet, juste sous la base du pouce.', pulseNeck: 'Deux doigts sur le côté du cou, dans le creux à côté de la trachée, juste sous la mâchoire. Appuyez légèrement et d\'un seul côté.', beatsIn30: 'battements en 30 s = {b} par minute', bc3Lower: 'Un pouls qui baisse avec le temps indique en général un cœur en meilleure forme.',
     bc4: 'FACULTATIF', walkTest: 'Marche rapide de 1,6 km', walkBody: 'Sur un parcours plat que vous pouvez refaire (environ 1,6 km), marchez le plus vite possible. Notez votre temps.', minSec: 'min : s', o3Lab: 'Index oméga-3 (analyse de laboratoire)', skip: 'Passer',
     bcResults: 'RÉSULTATS', firstCheck: 'Premier bilan : c\'est votre point de départ.', better: 'mieux', seeProgress: 'Voir mes progrès',
     bcSrc: 'Lever de chaise : protocole STEADI du CDC. Marche : test de marche Rockport (Kline et al., 1987).',
@@ -264,14 +264,20 @@ window.T = {
 
 window.INTRO = {
   en: [
-    ['Healthspan, not just lifespan', 'The goal is to stay strong, independent and clear-minded for as many years as possible, free of heart disease, cancer and dementia. Heart disease is the number one killer, so most of this program protects your heart.'],
-    ['9 minutes a day counts', 'People doing about 3 minutes of vigorous activity 3 times a day had around 40% lower risk of dying from cancer or any cause, and 50% lower from heart disease. One vigorous minute matched about 8 minutes of brisk walking for the heart.'],
-    ['Food fills the gaps', 'Your body needs about 40 nutrients it cannot make. Eat whole foods, avoid ultra-processed ones, and fill gaps with a multivitamin and omega-3. Every rule in this app shows its reason.']
+    ["Healthspan, not just lifespan", "Healthspan is the years you live in good health: strong, independent and clear-minded, free of heart disease, cancer and dementia. A few minutes of hard effort a day, whole food and a few key nutrients move it more than most people think."],
+    ["Where this comes from", "The program is built from a StarTalk episode with Dr Rhonda Patrick, a biomedical scientist who studies ageing and nutrition, and from the studies she cites. Where the episode gives no numbers, such as protein or a balanced plate, the app uses WHO, US National Academies, CDC and NICE guidance. The Why tab shows the evidence behind every habit."],
+    ["9 minutes a day counts", "People doing about 3 minutes of vigorous activity 3 times a day had around 40% lower risk of dying from cancer or any cause, and 50% lower from heart disease. One vigorous minute matched about 8 minutes of brisk walking for the heart."],
+    ["Food fills the gaps", "Your body needs about 40 nutrients it cannot make. Eat whole foods, avoid ultra-processed ones, and fill gaps with a multivitamin and omega-3. Every rule in this app shows its reason."],
+    ["How the app works", "Every day: 3 bursts of 3 minutes at times you choose, with a reminder and a timer. Every morning: tick what you ate yesterday and get a score out of 100. Every 4 weeks: a short body check with no equipment that draws your progress over time. Your logs stay on your phone."],
+    ["Your options", "A short questionnaire comes next. Then pick one: My plan, a weekly strength and posture plan built from your answers with a 10-minute daily corrective block; the heart program, about 5–6 hours a week built up gradually; or bursts only. The 3 daily bursts are part of every option, and you can retake the questionnaire at any time."]
   ],
   fr: [
-    ['Vivre en bonne santé, pas seulement longtemps', 'Le but : rester fort, autonome et lucide le plus d\'années possible, sans maladie cardiaque, cancer ni démence. Les maladies cardiovasculaires sont la première cause de décès : l\'essentiel de ce programme protège votre cœur.'],
-    ['9 minutes par jour, ça compte', 'Les personnes qui faisaient environ 3 minutes d\'activité intense 3 fois par jour avaient un risque de décès par cancer ou toutes causes environ 40 % plus faible, et 50 % plus faible pour les maladies cardiaques. Une minute intense valait environ 8 minutes de marche rapide pour le cœur.'],
-    ['L\'alimentation comble les manques', 'Votre corps a besoin d\'environ 40 nutriments qu\'il ne sait pas fabriquer. Mangez des aliments bruts, évitez l\'ultra-transformé, et comblez les manques avec une multivitamine et des oméga-3. Chaque règle de l\'appli explique pourquoi.']
+    ["Vivre en bonne santé, pas seulement longtemps", "Le healthspan, ce sont les années vécues en bonne santé : fort, autonome et lucide, sans maladie cardiaque, cancer ni démence. Quelques minutes d'effort intense par jour, des aliments bruts et quelques nutriments clés comptent plus qu'on ne le croit."],
+    ["D'où vient ce programme", "Il s'appuie sur un épisode de StarTalk avec la Dre Rhonda Patrick, chercheuse en sciences biomédicales spécialiste du vieillissement et de la nutrition, et sur les études qu'elle cite. Quand l'épisode ne donne pas de chiffres, comme pour les protéines ou l'assiette équilibrée, l'appli suit l'OMS, les National Academies américaines, le CDC et le NICE. L'onglet Pourquoi montre les preuves derrière chaque habitude."],
+    ["9 minutes par jour, ça compte", "Les personnes qui faisaient environ 3 minutes d'activité intense 3 fois par jour avaient un risque de décès par cancer ou toutes causes environ 40 % plus faible, et 50 % plus faible pour les maladies cardiaques. Une minute intense valait environ 8 minutes de marche rapide pour le cœur."],
+    ["L'alimentation comble les manques", "Votre corps a besoin d'environ 40 nutriments qu'il ne sait pas fabriquer. Mangez des aliments bruts, évitez l'ultra-transformé, et comblez les manques avec une multivitamine et des oméga-3. Chaque règle de l'appli explique pourquoi."],
+    ["Comment marche l'appli", "Chaque jour : 3 efforts de 3 minutes aux heures que vous choisissez, avec un rappel et un chrono. Chaque matin : cochez ce que vous avez mangé la veille et obtenez une note sur 100. Toutes les 4 semaines : un court bilan sans matériel qui trace vos progrès. Vos données restent sur votre téléphone."],
+    ["Vos options", "Un court questionnaire suit. Puis choisissez : Mon plan, un plan hebdomadaire de renforcement et de posture construit à partir de vos réponses, avec un bloc correctif de 10 minutes par jour ; le programme cœur, environ 5 à 6 h par semaine avec une montée progressive ; ou les efforts seuls. Les 3 efforts quotidiens font partie de chaque option, et vous pouvez refaire le questionnaire à tout moment."]
   ]
 };
 
@@ -292,7 +298,7 @@ window.EX = [
 
 window.DIETS = [
   { id: 'vegetarian', en: 'Vegetarian', fr: 'Végétarien' }, { id: 'vegan', en: 'Vegan', fr: 'Végan' },
-  { id: 'pescatarian', en: 'Pescatarian', fr: 'Pescétarien' }, { id: 'nopork', en: 'No pork', fr: 'Sans porc' },
+  { id: 'pescatarian', en: 'Pescatarian', fr: 'Pescétarien' }, { id: 'nopork', en: 'No pork (halal, kosher)', fr: 'Sans porc (halal, casher)' },
   { id: 'nodairy', en: 'No dairy', fr: 'Sans produits laitiers' }, { id: 'glutenfree', en: 'Gluten-free', fr: 'Sans gluten' },
   { id: 'fishallergy', en: 'Fish allergy', fr: 'Allergie au poisson' }, { id: 'nutallergy', en: 'Nut allergy', fr: 'Allergie aux fruits à coque' }
 ];

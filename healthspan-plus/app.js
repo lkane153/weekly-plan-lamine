@@ -196,11 +196,12 @@
     var s = S.setup;
     return s ? JSON.parse(JSON.stringify(s)) : { times: ['08:30', '12:45', '17:30'], ex: ['stairs', 'squats', 'uphill'], weight: 70, diet: {}, heart: false, track: 'plan', batTime: '08:00', sex: null, age: '', height: '', waist: '', lowerBmi: false, goal: 'keep', target: '' };
   }
+  function NI() { return W.INTRO[L()].length; }
   function viewIntro() {
     var c = W.INTRO[L()][UI.introStep];
     return '<main class="screen">' + langSwitch() +
-      '<div class="introcard"><div class="kicker">' + (UI.introStep + 1) + ' / 3</div><h1>' + esc(c[0]) + '</h1><p>' + esc(c[1]) + '</p>' +
-      '<div class="dots">' + [0, 1, 2].map(function (i) { return '<span class="' + (i === UI.introStep ? 'on' : '') + '"></span>'; }).join('') + '</div>' +
+      '<div class="introcard"><div class="kicker">' + (UI.introStep + 1) + ' / ' + NI() + '</div><h1>' + esc(c[0]) + '</h1><p>' + esc(c[1]) + '</p>' +
+      '<div class="dots">' + W.INTRO[L()].map(function (x, i) { return '<span class="' + (i === UI.introStep ? 'on' : '') + '"></span>'; }).join('') + '</div>' +
       '<button class="primary light" data-a="introNext">' + esc(t('introBtnNext')) + '</button></div>' +
       '<p class="muted small center">' + esc(t('disclaimer')) + '</p></main>';
   }
@@ -419,8 +420,8 @@
   // ---------- why ----------
   function viewWhy(onboard) {
     var ic = W.INTRO[L()][UI.whyIntro || 0], wi = UI.whyIntro || 0;
-    var slides = onboard ? '' : '<section class="introcard compact"><div class="kicker">' + esc(t('whyProgram')) + ' · ' + (wi + 1) + ' / 3</div><h2>' + esc(ic[0]) + '</h2><p>' + esc(ic[1]) + '</p><div class="row"><div class="dots">' +
-      [0, 1, 2].map(function (i) { return '<span class="' + (i === wi ? 'on' : '') + '"></span>'; }).join('') + '</div><div class="row gap"><button class="round dk" aria-label="' + esc(t('back')) + '" data-a="slide" data-d="-1">‹</button><button class="round dk" aria-label="' + esc(t('next')) + '" data-a="slide" data-d="1">›</button></div></div></section>';
+    var slides = onboard ? '' : '<section class="introcard compact"><div class="kicker">' + esc(t('whyProgram')) + ' · ' + (wi + 1) + ' / ' + NI() + '</div><h2>' + esc(ic[0]) + '</h2><p>' + esc(ic[1]) + '</p><div class="row"><div class="dots">' +
+      W.INTRO[L()].map(function (x, i) { return '<span class="' + (i === wi ? 'on' : '') + '"></span>'; }).join('') + '</div><div class="row gap"><button class="round dk" aria-label="' + esc(t('back')) + '" data-a="slide" data-d="-1">‹</button><button class="round dk" aria-label="' + esc(t('next')) + '" data-a="slide" data-d="1">›</button></div></div></section>';
     var h = '<main class="screen">' + (onboard ? '<button class="back" data-a="introBack"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' + esc(t('back')) + '</button>' : backLink('today', t('tabToday'))) + '<h1>' + esc(t('whyTitle')) + '</h1>' + slides + '<p class="muted small">' + esc(t('whySub')) + '</p>';
     W.WHY[L()].forEach(function (c, i) {
       var open = UI.why === i;
@@ -506,29 +507,31 @@
 
   // ---------- body check ----------
   function viewBodyCheck() {
-    var b = UI.bc, prev = b.step === 5 ? (S.checks.length > 1 ? S.checks[S.checks.length - 2] : null) : (S.checks.length ? S.checks[S.checks.length - 1] : null);
+    var b = UI.bc, key = ['pulse', 'stairs', 'chair', 'body', 'walk'][b.step], prev = b.step === 5 ? (S.checks.length > 1 ? S.checks[S.checks.length - 2] : null) : (S.checks.length ? S.checks[S.checks.length - 1] : null);
     var h = '<main class="screen">' + backLink('progress', t('tabProgress')) + '<h1>' + esc(t('bcTitle')) + '</h1><p class="muted small">' + esc(t('bcSub')) + '</p>' +
       '<div class="steps">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<span class="' + (i <= b.step ? 'on' : '') + '"></span>'; }).join('') + '</div>';
-    if (b.step === 0) {
-      h += '<section class="card"><div class="lab accent">1 / 5 · ' + esc(t('bc1')) + '</div><p>' + esc(t('bc1Body')) + '</p><p class="small muted">' + esc(t('bc1Scale')) + '</p><div class="grid5">' +
+    if (key === 'stairs') {
+      h += '<section class="card"><div class="lab accent">2 / 5 · ' + esc(t('bc1')) + '</div><p>' + esc(t('bc1Body')) + '</p><p class="small muted">' + esc(t('bc1Scale')) + '</p><div class="grid5">' +
         [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return opt(String(n), b.breath === n, false, 'bcBreath', 'data-v="' + n + '"'); }).join('') + '</div>' +
         '<p class="small muted">' + (prev && prev.breath != null ? esc(t('lastTime', { v: prev.breath })) + ' ' : '') + esc(t('bc1Lower')) + '</p></section>';
-    } else if (b.step === 1) {
-      h += '<section class="card"><div class="lab accent">2 / 5 · ' + esc(t('bc2')) + '</div><p>' + esc(t('bc2Body')) + '</p>' +
+    } else if (key === 'chair') {
+      h += '<section class="card"><div class="lab accent">3 / 5 · ' + esc(t('bc2')) + '</div><p>' + esc(t('bc2Body')) + '</p>' +
         '<div class="countdown">' + (UI.timer && UI.timer.kind === 'chair' ? '0:' + pad(UI.timer.left) : '0:30') + '</div>' +
         '<button class="secondary" data-a="chairTimer">' + esc(t('startTimer')) + '</button>' + stepper('bcStep', 'chair', b.chair, t('stands')) +
         '<p class="small muted">' + (prev && prev.chair != null ? esc(t('lastTime', { v: prev.chair })) + ' ' : '') + esc(t('bc2Higher')) + '</p></section>';
-    } else if (b.step === 2) {
-      h += '<section class="card"><div class="lab accent">3 / 5 · ' + esc(t('bc3')) + '</div><p>' + esc(t('bc3Body')) + '</p>' +
+    } else if (key === 'pulse') {
+      var site = S.pulseSite || 'wrist';
+      h += '<section class="card"><div class="lab accent">1 / 5 · ' + esc(t('bc3')) + '</div><p>' + esc(t('bc3Body')) + '</p>' +
+        '<div class="opts">' + opt(t('pulseWristBtn'), site === 'wrist', false, 'pulseSite', 'data-v="wrist"') + opt(t('pulseNeckBtn'), site === 'neck', false, 'pulseSite', 'data-v="neck"') + '</div><p class="small">' + esc(t(site === 'neck' ? 'pulseNeck' : 'pulseWrist')) + '</p>' +
         '<div class="countdown">' + (UI.timer && UI.timer.kind === 'pulse' ? '0:' + pad(UI.timer.left) : '0:30') + '</div><button class="secondary" data-a="pulseTimer">' + esc(t('startTimer')) + '</button>' +
         stepper('bcStep', 'beats', b.beats, t('beatsIn30', { b: b.beats * 2 })) +
         '<p class="small muted">' + (prev && prev.bpm != null ? esc(t('lastTime', { v: prev.bpm })) + ' ' : '') + esc(t('bc3Lower')) + '</p></section>';
-    } else if (b.step === 3) {
+    } else if (key === 'body') {
       h += '<section class="card"><div class="lab accent">4 / 5 · ' + esc(t('bcBody')) + '</div><p class="small">' + esc(t('bcBodyIntro')) + '</p>' +
         '<label class="row">' + esc(t('weightKg')) + '<input class="short" type="number" inputmode="decimal" step="0.1" value="' + esc(b.weight) + '" data-in="bcw"></label>' +
         '<label class="row">' + esc(t('waistCm')) + '<input class="short" type="number" inputmode="decimal" step="0.5" value="' + esc(b.waist) + '" data-in="bcwaist"></label>' +
         '<details class="small"><summary class="accent">' + esc(t('waistHowTitle')) + '</summary><p>' + esc(t('waistHow')) + '</p></details></section>';
-    } else if (b.step === 4) {
+    } else if (key === 'walk') {
       h += '<section class="card"><div class="lab accent">5 / 5 · ' + esc(t('bc5')) + '</div><div class="strong">' + esc(t('walkTest')) + '</div><p class="small">' + esc(t('walkBody')) + '</p>' +
         '<div class="row"><span class="small muted">' + esc(t('minSec')) + '</span><span><input class="short" type="number" inputmode="numeric" min="0" max="59" value="' + esc(b.wm) + '" data-in="wm" aria-label="min"> : <input class="short" type="number" inputmode="numeric" min="0" max="59" value="' + esc(b.ws) + '" data-in="ws" aria-label="sec"></span></div>' +
         '<label class="row">' + esc(t('o3Lab')) + '<span><input class="short" type="number" inputmode="decimal" step="0.1" value="' + esc(b.o3) + '" data-in="o3"> %</span></label></section>';
@@ -791,7 +794,7 @@
   function render() {
     var scrollKeep = UI.keepScroll ? window.scrollY : null;
     var html;
-    if (!S.setup) html = UI.introStep < 3 ? viewIntro() : UI.introStep === 3 ? viewWhy(true) : viewSetup(false);
+    if (!S.setup) html = UI.introStep < NI() ? viewIntro() : UI.introStep === NI() ? viewWhy(true) : viewSetup(false);
     else {
       maybeAdvance();
       var v = UI.sub || UI.tab;
@@ -863,9 +866,9 @@
   // ---------- actions ----------
   var A = {
     lang: function (d) { S.lang = d.l; save(); syncPush(); rerender(); },
-    introNext: function () { UI.introStep++; if (UI.introStep >= 4 && !UI.draft) UI.draft = defaultDraft(); render(); },
+    introNext: function () { UI.introStep++; if (UI.introStep >= NI() + 1 && !UI.draft) UI.draft = defaultDraft(); render(); },
     introBack: function () { UI.introStep = Math.max(0, UI.introStep - 1); render(); },
-    introWhy: function () { UI.introStep = 3; render(); },
+    introWhy: function () { UI.introStep = NI(); render(); },
     diet: function (d) { UI.draft.diet[d.k] = !UI.draft.diet[d.k]; if (d.k === 'vegan' && UI.draft.diet.vegan) UI.draft.diet.vegetarian = false; rerender(); },
     dset: function (d) { UI.draft[d.k] = d.k === 'lowerBmi' ? !!d.v : d.v; rerender(); },
     heartToggle: function () { UI.draft.heart = !UI.draft.heart; rerender(); },
@@ -878,7 +881,7 @@
     tab: function (d) { go(d.to); },
     go: function (d) { go(d.to); },
     whyCard: function (d) { UI.why = +d.i; UI.tab = 'why'; UI.sub = null; UI.whyFrom = 'today'; render(); var el = document.getElementById('why' + d.i); if (el) el.scrollIntoView(); },
-    slide: function (d) { UI.whyIntro = ((UI.whyIntro || 0) + (+d.d) + 3) % 3; rerender(); },
+    slide: function (d) { UI.whyIntro = ((UI.whyIntro || 0) + (+d.d) + NI()) % NI(); rerender(); },
     why: function (d) { UI.why = UI.why === +d.i ? -1 : +d.i; rerender(); },
     openBurst: function (d) {
       var i = +d.i, rec = (peekDay(today()) || { b: [] }).b[i], last = lastResult(S.setup.ex[i], today());
@@ -946,9 +949,10 @@
     bcStep: function (d) { UI.bc[d.k] = Math.max(0, (+UI.bc[d.k] || 0) + (+d.d)); rerender(); },
     chairTimer: function () { startShort('chair'); },
     pulseTimer: function () { startShort('pulse'); },
+    pulseSite: function (d) { S.pulseSite = d.v; save(); rerender(); },
     bcNext: function (d) {
       var b = UI.bc; b.chair = +b.chair || 0; b.beats = +b.beats || 0; stopTicker(); UI.timer = null;
-      if (b.step === 0 && b.breath == null) return;
+      if (b.step === 1 && b.breath == null) return;
       if (b.step === 4) {
         var walk = d.skip ? null : ((+b.wm || 0) * 60 + (+b.ws || 0)) || null, o3 = d.skip || b.o3 === '' ? null : +b.o3;
         var wt = +b.weight || null, ws = +b.waist || null; logBody(wt, ws); setTimeout(syncPush, 0); S.checks.push({ date: today(), breath: b.breath, chair: b.chair, bpm: b.beats * 2, walk: walk, o3: o3, weight: wt, waist: ws, whtr: ws && su().height ? Math.round(ws / su().height * 100) / 100 : null }); save();

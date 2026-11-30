@@ -41,8 +41,7 @@
     { id: 'kit', en: ['Where and with what', 'Every exercise uses only what you have.'], fr: ['Où et avec quoi', 'Chaque exercice n\'utilise que ce que vous avez.'], f: [
       { id: 'equip', type: 'checks', o: [['dumbbells', 'Dumbbells', 'Haltères'], ['barbell', 'Barbell and rack', 'Barre et rack'], ['bench', 'Bench or sturdy step', 'Banc ou marche solide'], ['cable', 'Cable machine', 'Poulie'], ['bands', 'Resistance bands', 'Élastiques'], ['pull-up bar', 'Pull-up bar', 'Barre de traction'], ['bike', 'Bike', 'Vélo'], ['foam roller', 'Foam roller', 'Rouleau de massage']], none: ['none', 'Nothing, bodyweight only', 'Rien, poids du corps seulement'], en: 'Equipment you have at home or where you train', fr: 'Matériel disponible chez vous ou là où vous vous entraînez', h: ['No equipment is fine: every session works with bodyweight, a wall, a chair and a door frame.', 'Sans matériel, c\'est possible : chaque séance fonctionne avec le poids du corps, un mur, une chaise et un cadre de porte.'] }] },
     { id: 'food', en: ['Food', 'Sets your food guide and daily check.'], fr: ['Alimentation', 'Règle votre guide et votre suivi alimentaires.'], f: [
-      { id: 'diet', type: 'radio', req: 1, o: [['all', 'Eat everything', 'Je mange de tout'], ['vegetarian', 'Vegetarian', 'Végétarien'], ['vegan', 'Vegan', 'Végan'], ['pescatarian', 'Pescatarian', 'Pescétarien'], ['halal', 'Halal', 'Halal'], ['kosher', 'Kosher', 'Casher']], en: 'Eating pattern', fr: 'Mode alimentaire' },
-      { id: 'allergy', type: 'checks', o: [['nut', 'Nuts or peanuts', 'Fruits à coque ou arachides'], ['fish', 'Fish', 'Poisson'], ['gluten', 'Gluten', 'Gluten'], ['dairy', 'Dairy', 'Produits laitiers']], en: 'Allergies or intolerances', fr: 'Allergies ou intolérances' },
+      { id: 'diet', type: 'dietchips', en: 'What you don\'t eat or can\'t have', fr: 'Ce que vous ne mangez pas ou ne pouvez pas manger', h: ['Pick all that apply, or none. You can change this later in Profile and it updates everywhere.', 'Choisissez tout ce qui s\'applique, ou rien. Vous pourrez le changer dans Profil, et cela se met à jour partout.'] },
       { id: 'fast', type: 'radio', o: [['none', 'No fasting', 'Pas de jeûne'], ['16:8', '16:8', '16:8'], ['18:6', '18:6', '18:6'], ['omad', 'One meal a day', 'Un repas par jour']], en: 'Intermittent fasting', fr: 'Jeûne intermittent' }] },
     { id: 'recovery', en: ['Sleep and stress', 'Recovery decides how hard the plan can push.'], fr: ['Sommeil et stress', 'La récupération décide de l\'intensité du plan.'], f: [
       { id: 'sleep', type: 'number', unit: 'h', en: 'Average sleep per night', fr: 'Sommeil moyen par nuit' },
@@ -51,11 +50,11 @@
 
   // ---------- exercise metadata: pattern, level 0-2, impact, default dose ----------
   var M = {
-    'incline-push-up': ['push', 0], 'knee-push-up': ['push', 0], 'db-floor-press': ['push', 1], 'incline-db-press': ['push', 1], 'push-up': ['push', 2],
+    'incline-push-up': ['push', 0], 'knee-push-up': ['push', 0], 'db-floor-press': ['push', 0], 'incline-db-press': ['push', 1], 'push-up': ['push', 2],
     'db-overhead-press': ['press', 1], 'landmine-press': ['press', 1],
     'band-pull-apart': ['rear', 0], 'superman': ['rear', 0], 'face-pull': ['rear', 0], 'reverse-fly': ['rear', 1],
-    'inverted-row': ['pull', 1], 'db-row': ['pull', 1], 'bird-dog-row': ['pull', 1], 'cable-row-1arm': ['pull', 1], 'cable-pulldown-1arm': ['pull', 1], 'pull-up': ['pull', 2], 'door-row': ['pull', 0],
-    'wall-sit': ['squat', 0], 'bodyweight-squat': ['squat', 0], 'goblet-box-squat': ['squat', 1], 'back-squat': ['squat', 2],
+    'inverted-row': ['pull', 1], 'db-row': ['pull', 0], 'bird-dog-row': ['pull', 1], 'cable-row-1arm': ['pull', 1], 'cable-pulldown-1arm': ['pull', 1], 'pull-up': ['pull', 2], 'door-row': ['pull', 0],
+    'wall-sit': ['squat', 0], 'bodyweight-squat': ['squat', 0], 'goblet-box-squat': ['squat', 0], 'back-squat': ['squat', 2],
     'step-down': ['single', 0], 'step-up': ['single', 1], 'split-squat': ['single', 1], 'reverse-lunge': ['single', 1], 'lateral-lunge': ['single', 1], 'bulgarian-split-squat': ['single', 2], 'single-leg-squat': ['single', 2],
     'glute-bridge': ['hinge', 0], 'hip-hinge-stick': ['hinge', 0], 'single-leg-bridge': ['hinge', 1], 'cable-pull-through': ['hinge', 1], 'db-rdl': ['hinge', 1], 'db-deadlift-blocks': ['hinge', 1], 'single-leg-rdl': ['hinge', 2], 'trap-bar-deadlift': ['hinge', 2],
     'dead-bug': ['core', 0], 'bird-dog': ['core', 0], 'plank': ['core', 0], 'side-plank': ['core', 1], 'pallof': ['core', 1],
@@ -123,7 +122,9 @@
     function pick(pat, avoidIds) {
       var c = Object.keys(M).filter(function (id) { return M[id][0] === pat && M[id][1] <= lvl && has(eq, id) && !used[id] && !blockIds[id] && !(avoidIds || []).some(function (x) { return x === id; }); });
       if (pain >= 5) c = c.filter(function (id) { return M[id][1] === 0 || c.length === 1; });
-      c.sort(function (x, y) { return (useCount[x] || 0) - (useCount[y] || 0) || M[y][1] - M[x][1]; });
+      // variety first, then use the kit the person has, then the hardest level they are ready for
+      var kit = function (id) { return W.LIB[id] && W.LIB[id].e.length ? 1 : 0; };
+      c.sort(function (x, y) { return (useCount[x] || 0) - (useCount[y] || 0) || kit(y) - kit(x) || M[y][1] - M[x][1]; });
       if (!c.length) return null; used[c[0]] = 1; useCount[c[0]] = (useCount[c[0]] || 0) + 1; return c[0];
     }
     function exItem(id, slot) {
