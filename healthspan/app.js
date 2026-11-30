@@ -276,8 +276,8 @@
       var e = exL(sp.ex[i]), rec = dd.b && dd.b[i];
       h += '<section class="card burst' + (rec ? ' isdone' : '') + '"><div class="row"><div class="time">' + esc(sp.times[i]) + '</div><div class="grow"><div class="strong">' + esc(e[0]) + '</div><div class="small muted">' + esc(ex(sp.ex[i]).impact === 'low' ? t('lowImpact') : t('highImpact')) + '</div></div>' +
         (rec ? '<span class="accent strong small">✓ ' + esc(t('done')) + (rec.n != null && e[3] ? ' · ' + esc(rec.n + ' ' + e[3]) : '') + '</span><button class="link small" data-a="openBurst" data-i="' + i + '">' + esc(t('edit')) + '</button>'
-          : '<button class="pill" data-a="openBurst" data-i="' + i + '">' + esc(t('done')) + '</button>') +
-        '</div><p class="small">' + esc(e[1]) + '</p>' + (rec ? '' : '<button class="secondary" data-a="startBurst" data-i="' + i + '">▶ ' + esc(t('startBurstBtn')) + '</button>') +
+          : '<button class="pill" data-a="startBurst" data-i="' + i + '">▶ ' + esc(t('start')) + '</button>') +
+        '</div><p class="small">' + esc(e[1]) + '</p>' + 
         '<button class="link small" data-a="whyCard" data-i="2">' + esc(t('whyWorks')) + '</button></section>';
     });
     if (S.heart.on) h += viewHeartToday();
