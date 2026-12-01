@@ -909,6 +909,14 @@
         { id: 'side', sides: 1, en: ['2 · Under the armpits', 'Hands on the side ribs, both sides.'], fr: ['2 · Sous les aisselles', 'Mains sur les côtes latérales, des deux côtés.'] },
         { id: 'back', sides: 1, en: ['3 · Upper back', 'Lean lightly against a wall and feel the upper back press into it, both sides.'], fr: ['3 · Haut du dos', 'Appuyez-vous légèrement contre un mur et sentez le haut du dos s’y presser, des deux côtés.'] },
         { id: 'free', sides: 0, en: ['4 · Free breathing', 'Hands down. Keep the widening everywhere at once.'], fr: ['4 · Respiration libre', 'Mains le long du corps. Gardez l’ouverture partout à la fois.'] }
+      ] },
+    { day: 2, id: 'downreg', mins: [6, 9], name: { en: 'Down-Regulation Flow', fr: 'Flux de détente' },
+      why: { en: 'Calms the nervous system, releases leftover tension along the spine and restores rib–lower back coordination through breath-led rotations on the floor.', fr: 'Apaise le système nerveux, relâche les tensions restantes le long de la colonne et rétablit la coordination côtes–bas du dos par des rotations guidées par la respiration, au sol.' },
+      cue: { en: 'Set-up for all three: on your back, hips, knees and ankles at 90° (calves on a chair if it helps), a cushion lightly squeezed between the knees. Pillow under the head if your neck or upper back is stiff, a folded towel under the buttocks if your lower back is stiff. Keep glutes and the front of the hips relaxed and never hold your breath.', fr: 'Position pour les trois : sur le dos, hanches, genoux et chevilles à 90° (mollets sur une chaise si besoin), un coussin légèrement serré entre les genoux. Un oreiller sous la tête si la nuque ou le haut du dos sont raides, une serviette pliée sous les fesses si le bas du dos est raide. Gardez fessiers et avant des hanches relâchés et ne bloquez jamais la respiration.' },
+      pos: [
+        { id: 'supine', sides: 1, en: ['1 · Supine breathing, about 20 breaths', 'Hands on the sides of the rib cage. Exhale without using any muscle until the lower ribs close like two doors. With no air left, fingertips on the highest side rib you can reach; inhale and let the ribs push the fingertips away, staying relaxed.'], fr: ['1 · Respiration sur le dos, environ 20 respirations', 'Mains sur les côtés de la cage thoracique. Expirez sans contracter de muscle jusqu’à ce que les côtes basses se ferment comme deux portes. Sans air, le bout des doigts sur la côte latérale la plus haute ; inspirez et laissez les côtes repousser les doigts, en restant relâché.'] },
+        { id: 'kneerot', sides: 1, en: ['2 · Knee lift, arm raise, full-body rotation, 15–20 per side', 'Arms up as if holding a huge watermelon, knees lifted to the height that feels easiest. One arm leads across the body at about 45° and the whole body follows as one piece, chest and pelvis staying together. Let the breath drive it. Skip this one if your lower back tightens when the hips bend.'], fr: ['2 · Genoux levés, bras levés, rotation du corps, 15–20 par côté', 'Bras levés comme si vous teniez une grosse pastèque, genoux levés à la hauteur la plus confortable. Un bras guide en travers du corps à environ 45° et tout le corps suit d’un bloc, poitrine et bassin ensemble. Laissez la respiration guider. Passez cet exercice si le bas du dos se crispe quand les hanches se plient.'] },
+        { id: 'legrot', sides: 1, en: ['3 · Single-leg flexion rotation, 10 per side', 'Same arms. Put one heel just above the other kneecap to make a triangle, build a little tension in the lower back on that side, then relax completely and roll over as one unit, letting skin and tissue glide. You can press the bent foot lightly into the floor to help. Come back with some effort, then switch sides.'], fr: ['3 · Rotation jambe fléchie, 10 par côté', 'Mêmes bras. Posez un talon juste au-dessus de l’autre rotule pour former un triangle, créez un peu de tension dans le bas du dos de ce côté, puis relâchez tout et roulez d’un bloc, en laissant la peau et les tissus glisser. Vous pouvez appuyer légèrement le pied fléchi au sol pour aider. Revenez avec un peu d’effort, puis changez de côté.'] }
       ] }
   ];
   function batDay(d) { return Math.max(1, daysBetween(BAT_START, d || today()) + 1); }
@@ -927,15 +935,16 @@
   }
   function viewBat() {
     var td = today(), b = batLog(td), dr = batDrill(td), bt = UI.bt || { slot: 'am', mins: 10 };
+    if ((dr.mins || [5, 10]).indexOf(bt.mins) < 0) bt.mins = (dr.mins || [5, 10])[1];
     var per = Math.round(bt.mins * 60 / dr.pos.length), run = UI.bt && UI.bt.left != null;
     var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<div class="sesshead"><div class="small">' + esc(t('batDayLab', { n: batDay(td) })) + ' · ' + esc(bt.slot === 'pm' ? t('batPm') : t('batAm')) + '</div><h1>' + esc(dr.name[L()]) + '</h1><p class="small">' + esc(dr.why[L()]) + '</p></div>';
-    h += batFig() + '<div class="note small">' + esc(dr.cue[L()]) + '</div>';
-    if (!run) h += '<div class="opts">' + [5, 10].map(function (m) { return opt(m + ' min', bt.mins === m, false, 'batMins', 'data-v="' + m + '"'); }).join('') + '</div>';
+    h += (dr.id === 'bodybreath' ? batFig() : '') + '<div class="note small">' + esc(dr.cue[L()]) + '</div>';
+    if (!run) h += '<div class="opts">' + (dr.mins || [5, 10]).map(function (m) { return opt(m + ' min', bt.mins === m, false, 'batMins', 'data-v="' + m + '"'); }).join('') + '</div>';
     else h += '<div class="tclock" id="batclock">' + Math.floor(bt.left / 60) + ':' + pad(bt.left % 60) + '</div>';
     dr.pos.forEach(function (p, i) {
       var on = run && bt.pos === i, sd = b.sides[p.id];
       h += '<section class="card ex' + (on ? ' bathere' : '') + '"><div class="row"><span class="strong">' + esc(p[L()][0]) + '</span><span class="small muted nowrap">' + Math.floor(per / 60) + ':' + pad(per % 60) + '</span></div><p class="small">' + esc(p[L()][1]) + '</p>' +
-        (p.sides ? '<div class="small muted">' + esc(t('batWhich')) + '</div><div class="opts">' + [['L', t('batLeft')], ['E', t('batEven')], ['R', t('batRight')]].map(function (x) { return opt(x[1], sd === x[0], false, 'batSide', 'data-k="' + p.id + '" data-v="' + x[0] + '"'); }).join('') + '</div>' : '') + '</section>';
+        (p.sides ? '<div class="small muted">' + esc(t(dr.id === 'bodybreath' ? 'batWhich' : (p.id === 'supine' ? 'batWhich' : 'batWhichRot'))) + '</div><div class="opts">' + [['L', t('batLeft')], ['E', t('batEven')], ['R', t('batRight')]].map(function (x) { return opt(x[1], sd === x[0], false, 'batSide', 'data-k="' + p.id + '" data-v="' + x[0] + '"'); }).join('') + '</div>' : '') + '</section>';
     });
     h += run ? '<button class="primary" data-a="batToggle">' + esc(bt.running ? t('pause') : t('resume')) + '</button><button class="secondary" data-a="batFinish">' + esc(t('batFinish')) + '</button>'
       : '<button class="primary" data-a="batGo">▶ ' + esc(t('start')) + '</button>';
@@ -972,12 +981,12 @@
       var pts = qd.filter(function (d) { return S.bat[d].q[r[0]] != null; }).map(function (d) { return [fmtDate(d), S.bat[d].q[r[0]]]; });
       h += '<div class="strong small">' + esc(r[1]) + '</div>' + lineChart(pts, r[2] || null);
     });
-    var dr = BAT_DRILLS[BAT_DRILLS.length - 1];
-    h += '<div class="strong small">' + esc(t('batSidesTitle')) + '</div>';
-    dr.pos.filter(function (p) { return p.sides; }).forEach(function (p) {
+ h += '<div class="strong small">' + esc(t('batSidesTitle')) + '</div>';
+    BAT_DRILLS.forEach(function (dr) { dr.pos.filter(function (p) { return p.sides; }).forEach(function (p) {
       var c = { L: 0, E: 0, R: 0 }; days.slice(-14).forEach(function (d) { var s = (S.bat[d].sides || {})[p.id]; if (s) c[s]++; });
+      if (!c.L && !c.E && !c.R) return;
       h += '<div class="trow small"><span>' + esc(p[L()][0]) + '</span><span>' + esc(t('batLeft')) + ' ' + c.L + ' · ' + esc(t('batEven')) + ' ' + c.E + ' · ' + esc(t('batRight')) + ' ' + c.R + '</span></div>';
-    });
+    }); });
     var n = days.reduce(function (s, d) { return s + (S.bat[d].am ? 1 : 0) + (S.bat[d].pm ? 1 : 0); }, 0);
     return h + '<p class="tiny muted">' + esc(t('batSessionsN', { n: n, d: days.length })) + '</p></section>';
   }
