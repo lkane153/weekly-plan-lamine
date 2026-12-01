@@ -469,7 +469,7 @@
   function dri() {
     var x = su(), m = x.sex !== 'f', age = +x.age || 40, old = age >= 51, vold = age >= 71;
     return {
-      vd: [vold ? 20 : 15, 100], b12: [2.4, 0], fol: [400, 0], ca: [(!m && old) || vold ? 1200 : 1000, old ? 2000 : 2500],
+      vd: [50, 100], /* 2,000 IU: low end of the 2,000-4,000 IU advice; official RDA 15-20 µg */ b12: [2.4, 0], fol: [400, 0], ca: [(!m && old) || vold ? 1200 : 1000, old ? 2000 : 2500],
       mg: [m ? (age < 31 ? 400 : 420) : (age < 31 ? 310 : 320), 350], kk: [m ? 3400 : 2600, 0], fe: [m || old ? 8 : 18, 45],
       zn: [m ? 11 : 8, 40], vc: [m ? 90 : 75, 2000], va: [m ? 900 : 700, 0], vk: [m ? 120 : 90, 0], o3: [250, 0], chol: [m ? 550 : 425, 3500]
     };
