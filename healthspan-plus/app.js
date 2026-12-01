@@ -921,6 +921,8 @@
   ];
   function batDay(d) { return Math.max(1, daysBetween(BAT_START, d || today()) + 1); }
   function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (x.day <= n) cur = x; }); return cur; }
+  function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
+  function batCur() { return (UI.bt && UI.bt.drill && batById(UI.bt.drill)) || batDrill(today()); }
   function batLog(d) { if (!S.bat) S.bat = {}; if (!S.bat[d]) S.bat[d] = {}; var b = S.bat[d]; if (!b.sides) b.sides = {}; if (plog(d).bat && !b.am) b.am = true; return b; }
   function batCard() {
     var td = today(), b = batLog(td), dr = batDrill(td);
@@ -931,13 +933,13 @@
     return '<section class="card bat"><div class="lab warn">' + esc(t('batDayLab', { n: batDay(td) })) + ' · ' + esc(dr.name[L()]) + '</div><p class="small">' + esc(dr.why[L()]) + '</p>' +
       slot('am', t('batAm')) + slot('pm', t('batPm')) +
       (b.q ? '<div class="savedline">✓ ' + esc(t('batCheckSaved')) + '</div><button class="link small" data-a="go" data-to="batcheck">' + esc(t('batCheckEdit')) + '</button>'
-        : '<button class="secondary" data-a="go" data-to="batcheck">' + esc(t('batCheckBtn')) + '</button>') + '</section>';
+        : '<button class="secondary" data-a="go" data-to="batcheck">' + esc(t('batCheckBtn')) + '</button>') + '<button class="link small" data-a="go" data-to="batlib">' + esc(t('batLibLink', { n: BAT_DRILLS.filter(function (x) { return x.day <= batDay(td); }).length })) + '</button></section>';
   }
   function viewBat() {
-    var td = today(), b = batLog(td), dr = batDrill(td), bt = UI.bt || { slot: 'am', mins: 10 };
+    var td = today(), b = batLog(td), dr = batCur(), bt = UI.bt || { slot: 'am', mins: 10 };
     if ((dr.mins || [5, 10]).indexOf(bt.mins) < 0) bt.mins = (dr.mins || [5, 10])[1];
     var per = Math.round(bt.mins * 60 / dr.pos.length), run = UI.bt && UI.bt.left != null;
-    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<div class="sesshead"><div class="small">' + esc(t('batDayLab', { n: batDay(td) })) + ' · ' + esc(bt.slot === 'pm' ? t('batPm') : t('batAm')) + '</div><h1>' + esc(dr.name[L()]) + '</h1><p class="small">' + esc(dr.why[L()]) + '</p></div>';
+    var h = '<main class="screen">' + (bt.slot === 'lib' ? backLink('batlib', t('batLibTitle')) : backLink('today', t('tabToday'))) + '<div class="sesshead"><div class="small">' + esc(bt.slot === 'lib' ? t('batLibDay', { n: dr.day }) : t('batDayLab', { n: batDay(td) }) + ' · ' + (bt.slot === 'pm' ? t('batPm') : t('batAm'))) + '</div><h1>' + esc(dr.name[L()]) + '</h1><p class="small">' + esc(dr.why[L()]) + '</p></div>';
     h += (dr.id === 'bodybreath' ? batFig() : '') + '<div class="note small">' + esc(dr.cue[L()]) + '</div>';
     if (!run) h += '<div class="opts">' + (dr.mins || [5, 10]).map(function (m) { return opt(m + ' min', bt.mins === m, false, 'batMins', 'data-v="' + m + '"'); }).join('') + '</div>';
     else h += '<div class="tclock" id="batclock">' + Math.floor(bt.left / 60) + ':' + pad(bt.left % 60) + '</div>';
@@ -948,6 +950,16 @@
     });
     h += run ? '<button class="primary" data-a="batToggle">' + esc(bt.running ? t('pause') : t('resume')) + '</button><button class="secondary" data-a="batFinish">' + esc(t('batFinish')) + '</button>'
       : '<button class="primary" data-a="batGo">▶ ' + esc(t('start')) + '</button>';
+    return h + '</main>';
+  }
+  function viewBatLib() {
+    var n = batDay(today()), cur = batDrill(today());
+    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('batLibTitle')) + '</h1><p class="small muted">' + esc(t('batLibIntro')) + '</p>';
+    BAT_DRILLS.filter(function (x) { return x.day <= n; }).forEach(function (dr) {
+      var done = Object.keys(S.bat || {}).reduce(function (s, d) { var b = S.bat[d]; return s + ((b.lib || {})[dr.id] || 0) + (batDrill(d).id === dr.id ? (b.am ? 1 : 0) + (b.pm ? 1 : 0) : 0); }, 0);
+      h += '<section class="card"><div class="row"><span class="small muted">' + esc(t('batLibDay', { n: dr.day })) + '</span>' + (dr === cur ? '<span class="small accent strong">' + esc(t('batLibToday')) + '</span>' : '') + '</div><div class="strong">' + esc(dr.name[L()]) + '</div><p class="small">' + esc(dr.why[L()]) + '</p>' +
+        '<div class="small muted">' + esc(t('batLibMoves', { m: dr.pos.length, s: done })) + '</div><button class="pill" data-a="batLibOpen" data-id="' + dr.id + '">▶ ' + esc(t('start')) + '</button></section>';
+    });
     return h + '</main>';
   }
   var BATQ = [
@@ -987,13 +999,13 @@
       if (!c.L && !c.E && !c.R) return;
       h += '<div class="trow small"><span>' + esc(p[L()][0]) + '</span><span>' + esc(t('batLeft')) + ' ' + c.L + ' · ' + esc(t('batEven')) + ' ' + c.E + ' · ' + esc(t('batRight')) + ' ' + c.R + '</span></div>';
     }); });
-    var n = days.reduce(function (s, d) { return s + (S.bat[d].am ? 1 : 0) + (S.bat[d].pm ? 1 : 0); }, 0);
+    var n = days.reduce(function (s, d) { var lb = S.bat[d].lib || {}; return s + (S.bat[d].am ? 1 : 0) + (S.bat[d].pm ? 1 : 0) + Object.keys(lb).reduce(function (a, k) { return a + lb[k]; }, 0); }, 0);
     return h + '<p class="tiny muted">' + esc(t('batSessionsN', { n: n, d: days.length })) + '</p></section>';
   }
   var batTicker = null;
   function batTick() {
     var bt = UI.bt; if (!bt || !bt.running) return;
-    bt.left--; var dr = batDrill(today()), per = Math.round(bt.mins * 60 / dr.pos.length), pos = Math.min(dr.pos.length - 1, Math.floor((bt.mins * 60 - bt.left) / per));
+    bt.left--; var dr = batCur(), per = Math.round(bt.mins * 60 / dr.pos.length), pos = Math.min(dr.pos.length - 1, Math.floor((bt.mins * 60 - bt.left) / per));
     if (bt.left <= 0) { clearInterval(batTicker); batTicker = null; beep(3); keepAwake(false); A.batFinish(); return; }
     if (pos !== bt.pos) { bt.pos = pos; beep(2); rerender(); return; }
     var el = document.getElementById('batclock'); if (el) el.textContent = Math.floor(bt.left / 60) + ':' + pad(bt.left % 60);
@@ -1230,7 +1242,7 @@
       maybeAdvance();
       var v = UI.sub || UI.tab;
       html = v === 'today' ? viewToday() : v === 'food' ? viewFood() : v === 'why' ? viewWhy() : v === 'progress' ? viewProgress() : v === 'me' ? viewSettings() :
-        v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'session' ? viewSession() : v === 'bat' ? viewBat() : v === 'batcheck' ? viewBatCheck() : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
+        v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'session' ? viewSession() : v === 'bat' ? viewBat() : v === 'batcheck' ? viewBatCheck() : v === 'batlib' ? viewBatLib() : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
       if (!UI.sub || UI.sub === 'heart') html += nav();
       if (UI.btimer) html += viewBurstTimer();
       if (UI.walk) html += viewWalkSheet();
@@ -1375,9 +1387,12 @@
     batMins: function (d) { UI.bt.mins = +d.v; S.batMins = +d.v; save(); rerender(); },
     batGo: function () { var bt = UI.bt; bt.left = bt.mins * 60; bt.pos = 0; bt.running = true; beep(1); keepAwake(true); if (batTicker) clearInterval(batTicker); batTicker = setInterval(batTick, 1000); rerender(); },
     batToggle: function () { var bt = UI.bt; bt.running = !bt.running; if (bt.running && !batTicker) batTicker = setInterval(batTick, 1000); rerender(); },
+    batLibOpen: function (d) { var dr = batById(d.id); UI.bt = { slot: 'lib', drill: d.id, mins: (dr.mins || [5, 10])[0] }; go('bat'); },
     batFinish: function () {
       if (batTicker) { clearInterval(batTicker); batTicker = null; } keepAwake(false);
-      var slot = (UI.bt || {}).slot || 'am', b = batLog(today()); b[slot] = true; if (slot === 'am') plog(today()).bat = true; save(); UI.bt = null;
+      var slot = (UI.bt || {}).slot || 'am', b = batLog(today());
+      if (slot === 'lib') { var id = UI.bt.drill; b.lib = b.lib || {}; b.lib[id] = (b.lib[id] || 0) + 1; save(); UI.bt = null; UI.toast = t('batSaved'); return go('batlib'); }
+      b[slot] = true; if (slot === 'am') plog(today()).bat = true; save(); UI.bt = null;
       if (slot === 'pm' && !b.q) return go('batcheck');
       UI.toast = t('batSaved'); go('today');
     },
