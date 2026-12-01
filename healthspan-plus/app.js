@@ -392,7 +392,6 @@
     var add = function (x, q) { if (!x || !q) return; ['k', 'p', 'c', 'f', 'sf', 'fb'].forEach(function (k) { T[k] += x[k] * q; }); Object.keys(x.t).forEach(function (k) { T[k] += x.t[k] * q; }); };
     CATROWS.forEach(function (k) { add(cat(k), (f.c || {})[k] || 0); });
     myFoods().forEach(function (m) { add(mfCat(m), (f.c || {})[m.id] || 0); });
-    if (f.ag1) add({ k: 40, p: 2, c: 6, f: 1, sf: 0, fb: 2, t: {} }, 1); // AG1 Next Gen, 13 g scoop (drinkag1.com supplement facts)
     LIMITS.forEach(function (k) { if ((f.bad || {})[k]) add(cat(k), 1); });
     return T;
   }
@@ -486,13 +485,13 @@
         var on = !!(f.bad || {})[k]; return '<button class="opt' + (on ? ' bad' : '') + '" aria-pressed="' + on + '" data-a="fbad2" data-d="' + dkey + '" data-k="' + k + '">' + esc(t(k === 'sug' ? 'bad_sugar' : 'bad_' + k)) + '</button>';
       }).join('') + '</div>';
     h += '<div class="row lab"><span>' + esc(t('supps')) + '</span><span class="accent nt">' + esc(t('aim', { v: t('aimDaily') })) + '</span></div><div class="grid2">' +
-      ['mv', 'o3', 'ag1'].map(function (k) { return opt(t(k), !!f[k], true, 'fsup2', 'data-d="' + dkey + '" data-k="' + k + '"'); }).join('') + '</div>' + (f.ag1 ? '<p class="tiny muted">' + esc(t('ag1Note')) + '</p>' : '');
+      ['mv', 'o3'].map(function (k) { return opt(t(k), !!f[k], true, 'fsup2', 'data-d="' + dkey + '" data-k="' + k + '"'); }).join('') + '</div>';
     return h;
   }
   function foodOf(d) { var dd = day(d); if (!dd.food || (!dd.food.c && !isSaved(dd.food))) { dd.food = blankFood(); var lf = S.lastFast || (S.answers && S.answers.fast); if (lf) { dd.food.fast = lf; if (lf === 'other') dd.food.fastOther = S.lastFastOther || (S.answers && S.answers.fastOther) || ''; } } return dd.food; }
   // ---------- plan vs actual ----------
   function planOfDay(f) { return f && f.plan && f.plan.c ? f.plan : null; }
-  function planAsFood(f) { var p = planOfDay(f); return p ? { c: p.c, bad: p.bad || {}, mv: f.mv, o3: f.o3, lg: f.lg, ag1: f.ag1 } : null; }
+  function planAsFood(f) { var p = planOfDay(f); return p ? { c: p.c, bad: p.bad || {}, mv: f.mv, o3: f.o3, lg: f.lg } : null; }
   function rowName(k) { if (CATROWS.indexOf(k) >= 0) return t('cat_' + k)[0]; var m = myFoods().filter(function (x) { return x.id === k; })[0]; return m ? m.n : null; }
   function planDiffs(f) {
     var p = planOfDay(f); if (!p) return [];
@@ -638,14 +637,14 @@
 
   // ---------- progress ----------
   function weekData(mon) {
-    var b = 0, vig = 0, fs = [], pr = [], mv = 0, lg = 0, pd = 0, op = 0, ag = 0;
+    var b = 0, vig = 0, fs = [], pr = [], mv = 0, lg = 0, pd = 0, op = 0;
     for (var i = 0; i < 7; i++) {
       var d = S.days[addDays(mon, i)]; if (!d) continue;
       (d.b || []).forEach(function (x) { if (x) { b++; if (x.talk >= 1) vig++; } });
-      if (isSaved(d.food)) { fs.push(d.food.score); pr.push(d.food.protein); if (d.food.mv || d.food.ag1) mv++; if (d.food.ag1) ag++; if (d.food.lg) lg++; if (planOfDay(d.food)) { pd++; if (onPlan(d.food)) op++; } }
+      if (isSaved(d.food)) { fs.push(d.food.score); pr.push(d.food.protein); if (d.food.mv) mv++; if (d.food.lg) lg++; if (planOfDay(d.food)) { pd++; if (onPlan(d.food)) op++; } }
     }
     var avg = function (a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; };
-    return { b: b, vig: vig, vigPct: b ? Math.round(100 * vig / b) : null, food: avg(fs), prot: avg(pr), mv: mv, lg: lg, pd: pd, op: op, ag: ag, any: b || fs.length };
+    return { b: b, vig: vig, vigPct: b ? Math.round(100 * vig / b) : null, food: avg(fs), prot: avg(pr), mv: mv, lg: lg, pd: pd, op: op, any: b || fs.length };
   }
   function nextCheck() {
     if (!S.checks.length) return 0;
@@ -656,7 +655,7 @@
     for (var i = 7; i >= 0; i--) weeks.push(addDays(mon, -7 * i));
     var wd = weeks.map(weekData), labels = weeks.map(function (w) { return fmtDate(w); }), cur = wd[wd.length - 1], last7 = weekData(addDays(today(), -6));
     var h = '<main class="screen"><h1>' + esc(t('progTitle')) + '</h1>';
-    h += '<section class="card dark"><div class="lab mint">' + esc(t('weekAuto')) + '</div><p>' + esc(t('weekSummary', { b: last7.b, v: last7.vig, f: last7.food == null ? '–' : Math.round(last7.food), p: last7.prot == null ? '–' : Math.round(last7.prot), m: last7.mv })) + '</p>' + (last7.pd ? '<p>' + esc(t('pvSummary', { o: last7.op, n: last7.pd })) + '</p>' : '') + (last7.ag ? '<p>' + esc(t('ag1Summary', { n: last7.ag })) + '</p>' : '') + (planOn() ? (function () { var p7 = { s: 0, b: 0 }; for (var j = 0; j < 7; j++) { var dd = addDays(today(), -j), l = (S.plan || {})[dd], bb = (S.bat || {})[dd]; if (l && l.done) p7.s++; if ((l && l.bat) || (bb && (bb.am || bb.pm))) p7.b++; } return '<p>' + esc(t('planSummary', p7)) + '</p>'; })() : '') + '</section>';
+    h += '<section class="card dark"><div class="lab mint">' + esc(t('weekAuto')) + '</div><p>' + esc(t('weekSummary', { b: last7.b, v: last7.vig, f: last7.food == null ? '–' : Math.round(last7.food), p: last7.prot == null ? '–' : Math.round(last7.prot), m: last7.mv })) + '</p>' + (last7.pd ? '<p>' + esc(t('pvSummary', { o: last7.op, n: last7.pd })) + '</p>' : '') + (planOn() ? (function () { var p7 = { s: 0, b: 0 }; for (var j = 0; j < 7; j++) { var dd = addDays(today(), -j), l = (S.plan || {})[dd], bb = (S.bat || {})[dd]; if (l && l.done) p7.s++; if ((l && l.bat) || (bb && (bb.am || bb.pm))) p7.b++; } return '<p>' + esc(t('planSummary', p7)) + '</p>'; })() : '') + '</section>';
     var due = nextCheck();
     h += due === 0 ? '<button class="cta" data-a="startBC"><span>' + esc(t('bodyDue')) + '</span><span class="mint">' + esc(t('bodyStart')) + ' →</span></button>'
       : '<div class="cta light muted"><span>' + esc(t('bcNextOn', { date: fmtDate(addDays(today(), due)) })) + '</span><span class="small">' + esc(t('bodyDueIn', { d: due })) + '</span></div>';
