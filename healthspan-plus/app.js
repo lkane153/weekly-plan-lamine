@@ -910,7 +910,7 @@
         { id: 'back', sides: 1, en: ['3 · Upper back', 'Lean lightly against a wall and feel the upper back press into it, both sides.'], fr: ['3 · Haut du dos', 'Appuyez-vous légèrement contre un mur et sentez le haut du dos s’y presser, des deux côtés.'] },
         { id: 'free', sides: 0, en: ['4 · Free breathing', 'Hands down. Keep the widening everywhere at once.'], fr: ['4 · Respiration libre', 'Mains le long du corps. Gardez l’ouverture partout à la fois.'] }
       ] },
-    { day: 2, id: 'downreg', mins: [6, 9], name: { en: 'Down-Regulation Flow', fr: 'Flux de détente' },
+    { day: 2, id: 'downreg', pm: false, mins: [6, 9], name: { en: 'Down-Regulation Flow', fr: 'Flux de détente' },
       why: { en: 'Calms the nervous system, releases leftover tension along the spine and restores rib–lower back coordination through breath-led rotations on the floor.', fr: 'Apaise le système nerveux, relâche les tensions restantes le long de la colonne et rétablit la coordination côtes–bas du dos par des rotations guidées par la respiration, au sol.' },
       cue: { en: 'All three on your back on the floor. Pillow under the head if your neck or upper back is stiff, a folded towel under the buttocks if your lower back is stiff. Keep glutes and the front of the hips relaxed and never hold your breath.', fr: 'Les trois sur le dos, au sol. Un oreiller sous la tête si la nuque ou le haut du dos sont raides, une serviette pliée sous les fesses si le bas du dos est raide. Gardez fessiers et avant des hanches relâchés et ne bloquez jamais la respiration.' },
       pos: [
@@ -924,6 +924,7 @@
   function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
   function batCur() { return (UI.bt && UI.bt.drill && batById(UI.bt.drill)) || batDrill(today()); }
   function batLog(d) { if (!S.bat) S.bat = {}; if (!S.bat[d]) S.bat[d] = {}; var b = S.bat[d]; if (!b.sides) b.sides = {}; if (plog(d).bat && !b.am) b.am = true; return b; }
+  function batPmOn(d) { var b = (S.bat || {})[d] || {}; if (b.pmOn) return true; if (b.pmOff) return false; return batDrill(d).pm !== false; }
   function batCard() {
     var td = today(), b = batLog(td), dr = batDrill(td);
     var slot = function (k, lab) {
@@ -931,7 +932,7 @@
         (b[k] ? '<span class="accent strong small">✓ ' + esc(t('done')) + '</span>' : '<button class="link small" data-a="batMark" data-k="' + k + '">' + esc(t('batMark')) + '</button><button class="pill" data-a="batOpen" data-k="' + k + '">▶ ' + esc(t('start')) + '</button>') + '</div>';
     };
     return '<section class="card bat"><div class="lab warn">' + esc(t('batDayLab', { n: batDay(td) })) + ' · ' + esc(dr.name[L()]) + '</div><p class="small">' + esc(dr.why[L()]) + '</p>' +
-      slot('am', t('batAm')) + slot('pm', t('batPm')) +
+      slot('am', t('batAm')) + (batPmOn(td) ? slot('pm', t('batPm')) + (b.pm ? '' : '<button class="link small" data-a="batPmSet" data-v="0">' + esc(t('batPmNone')) + '</button>') : '<div class="sess"><div class="grow small muted">' + esc(t('batPmOffNote')) + '</div><button class="link small" data-a="batPmSet" data-v="1">' + esc(t('batPmAdd')) + '</button></div>') +
       (b.q ? '<div class="savedline">✓ ' + esc(t('batCheckSaved')) + '</div><button class="link small" data-a="go" data-to="batcheck">' + esc(t('batCheckEdit')) + '</button>'
         : '<button class="secondary" data-a="go" data-to="batcheck">' + esc(t('batCheckBtn')) + '</button>') + '<button class="link small" data-a="go" data-to="batlib">' + esc(t('batLibLink', { n: BAT_DRILLS.filter(function (x) { return x.day <= batDay(td); }).length })) + '</button></section>';
   }
@@ -1223,7 +1224,7 @@
       if (wo && wo.type !== 'rest' && !lg.done) out.push({ k: 'sess', t: wkTime(d), l: sessionTitle(wo) });
       var dn = batDrill(d).name[L()];
       if (!b.am && !(plog(d) || {}).bat) out.push({ k: 'batam', t: S.setup.batTime || '08:00', l: t('remBatL', { s: t('batAm'), n: dn }) });
-      if (!b.pm) out.push({ k: 'batpm', t: S.setup.batPmTime || '19:00', l: t('remBatL', { s: t('batPm'), n: dn }) });
+      if (!b.pm && batPmOn(d)) out.push({ k: 'batpm', t: S.setup.batPmTime || '19:00', l: t('remBatL', { s: t('batPm'), n: dn }) });
     } else if (S.heart && S.heart.on) { var pl = sessionsFor(d) || [], hl = S.hs[d] || {}, mins = pl.reduce(function (s, x) { return s + x[1]; }, 0);
       if (pl.length && !pl.every(function (x, j) { return hl[x[0] + j]; })) out.push({ k: 'heart', t: wkTime(d), l: t('remHeartL', { m: mins }) }); }
     return out;
@@ -1430,13 +1431,14 @@
     batMins: function (d) { UI.bt.mins = +d.v; S.batMins = +d.v; save(); rerender(); },
     batGo: function () { var bt = UI.bt; bt.left = bt.mins * 60; bt.pos = 0; bt.running = true; beep(1); keepAwake(true); if (batTicker) clearInterval(batTicker); batTicker = setInterval(batTick, 1000); rerender(); },
     batToggle: function () { var bt = UI.bt; bt.running = !bt.running; if (bt.running && !batTicker) batTicker = setInterval(batTick, 1000); rerender(); },
+    batPmSet: function (d) { var b = batLog(today()); if (d.v === '1') { b.pmOn = true; delete b.pmOff; } else { b.pmOff = true; delete b.pmOn; } save(); try { syncSched(); } catch (e) {} rerender(); },
     batLibOpen: function (d) { var dr = batById(d.id); UI.bt = { slot: 'lib', drill: d.id, mins: (dr.mins || [5, 10])[0] }; go('bat'); },
     batFinish: function () {
       if (batTicker) { clearInterval(batTicker); batTicker = null; } keepAwake(false);
       var slot = (UI.bt || {}).slot || 'am', b = batLog(today());
       if (slot === 'lib') { var id = UI.bt.drill; b.lib = b.lib || {}; b.lib[id] = (b.lib[id] || 0) + 1; save(); UI.bt = null; UI.toast = t('batSaved'); return go('batlib'); }
       b[slot] = true; if (slot === 'am') plog(today()).bat = true; save(); UI.bt = null;
-      if (slot === 'pm' && !b.q) return go('batcheck');
+      if ((slot === 'pm' || !batPmOn(today())) && !b.q) return go('batcheck');
       UI.toast = t('batSaved'); go('today');
     },
     batSide: function (d) { batLog(today()).sides[d.k] = d.v; save(); rerender(); },
