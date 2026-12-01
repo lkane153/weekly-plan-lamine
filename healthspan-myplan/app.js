@@ -870,7 +870,7 @@
         '<div class="lab">' + esc(t('eveTitle')) + '</div><p class="small muted">' + esc(t('eveBody')) + '</p><div class="row"><div class="opts narrow">' + opt(t('eveOff'), !S.setup.eveOn, false, 'eveSet', 'data-v="0"') + opt(t('eveOn'), !!S.setup.eveOn, false, 'eveSet', 'data-v="1"') + '</div></div>' + (S.setup.eveOn ? '<label class="row">' + esc(t('eveTime')) + '<input type="time" class="short wide" value="' + esc(S.setup.eveTime || '21:00') + '" data-in="evetime"></label>' : '') +
         '<p class="small muted">' + esc(t('pushPrivacy')) + '</p><p class="small">' + esc(t('calBody')) + '</p><button class="secondary" data-a="ics">' + esc(t('calBtn')) + '</button></section>' +
       '<section class="card"><h2>' + esc(t('installTitle')) + '</h2><p class="small">' + esc(t('installBody')) + '</p></section>' +
-      mfSettings() + suppSettings() +
+      remSettings() + mfSettings() + suppSettings() +
       '<section class="card"><h2>' + esc(t('dataTitle')) + '</h2><p class="small">' + esc(t('dataBody')) + '</p><button class="secondary" data-a="export">' + esc(t('exportBtn')) + '</button>' +
       '<label class="secondary filebtn">' + esc(t('importBtn')) + '<input type="file" accept="application/json,.json" data-in="import" hidden></label><button class="danger" data-a="reset">' + esc(t('resetBtn')) + '</button></section>' +
       '<p class="tiny muted">' + esc(t('disclaimer')) + '</p></main>';
@@ -1154,7 +1154,7 @@
   function b64ToU8(s) { var p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); var a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
   function pushPayload(action, sub) {
     return { action: action, sub: sub.toJSON ? sub.toJSON() : sub, times: S.setup.times, labels: S.setup.ex.map(function (x) { return exL(x)[0]; }), lang: L(),
-      tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'), checkDue: addDays(today(), nextCheck()), eve: S.setup.eveOn ? (S.setup.eveTime || '21:00') : null, app: 'myplan' };
+      tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'), checkDue: addDays(today(), nextCheck()), eve: S.setup.eveOn ? (S.setup.eveTime || '21:00') : null, app: 'myplan', sched: sched() };
   }
   function postPush(body) { return fetch(PUSH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
   function enablePush(test) {
@@ -1169,6 +1169,45 @@
     }).then(function (sub) { return postPush(pushPayload(test ? 'test' : 'subscribe', sub)); })
       .then(function (r) { S.push = { on: true }; save(); UI.pushBusy = false; UI.toast = test ? (r && r.ok ? t('pushTestSent') : t('pushError')) : t('pushOn'); rerender(); })
       .catch(function (e) { UI.pushBusy = false; UI.toast = String(e && e.message) === 'denied' ? t('pushDenied') : t('pushError'); rerender(); });
+  }
+  // ---------- workout reminders: the next 7 days' sessions, sent to the push server with their local times ----------
+  function wkTime(d) { var o = (S.setup.sessDays || {})[weekday(d)]; return o === 'off' ? null : (o || S.setup.sessTime || '18:00'); }
+  function schedItems(d) {
+    var out = [];
+    if (planOn()) {
+      var wo = planDay(d), lg = (S.plan || {})[d] || {};
+      if (wo && wo.type !== 'rest' && !lg.done) out.push({ k: 'sess', t: wkTime(d), l: sessionTitle(wo) });
+      if (!(plog(d) || {}).bat) out.push({ k: 'block', t: S.setup.batTime || '08:00', l: t('remBlockL') });
+    } else if (S.heart && S.heart.on) { var pl = sessionsFor(d) || [], hl = S.hs[d] || {}, mins = pl.reduce(function (s, x) { return s + x[1]; }, 0);
+      if (pl.length && !pl.every(function (x, j) { return hl[x[0] + j]; })) out.push({ k: 'heart', t: wkTime(d), l: t('remHeartL', { m: mins }) }); }
+    return out;
+  }
+  function sched() {
+    var out = [];
+    for (var i = 0; i < 7; i++) { var d = addDays(today(), i); schedItems(d).forEach(function (x) { if (x.t) out.push({ date: d, t: x.t, k: x.k, l: (x.t + ' · ' + x.l).slice(0, 100) }); }); }
+    return out;
+  }
+  function hasWorkouts() { return (typeof planOn === 'function' && planOn()) || (S.heart && S.heart.on); }
+  function wdName(i) { return new Date(2024, 0, 1 + i).toLocaleDateString(L() === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'long' }); }
+  function remSettings() {
+    if (!hasWorkouts()) return '';
+    var h = '<section class="card"><h2>' + esc(t('remTitle')) + '</h2><p class="small muted">' + esc(t('remIntro')) + '</p>' +
+      '<label class="row small">' + esc(t('remBlock')) + '<input type="time" class="short" style="min-width:8.6em" value="' + esc(S.setup.batTime || '08:00') + '" data-in="rem" data-k="batTime"></label>' +      '<label class="row small">' + esc(t('remDefault')) + '<input type="time" class="short" style="min-width:8.6em" value="' + esc(S.setup.sessTime || '18:00') + '" data-in="rem" data-k="sessTime"></label>';
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(monday(today()), i), it = schedItems(d).filter(function (x) { return x.k === 'sess' || x.k === 'heart'; })[0], o = (S.setup.sessDays || {})[i];
+      var any = it || (typeof planOn === 'function' && planOn() && planDay(d) && planDay(d).type !== 'rest');
+      h += '<div class="trow small"><span><span class="strong">' + esc(wdName(i)) + '</span>' + (any ? ' <span class="muted">· ' + esc((it && it.l) || sessionLabelFor(d)) + '</span>' : '') + '</span>' +
+        (any ? (o === 'off' ? '<button class="link small" data-a="remDay" data-i="' + i + '" data-v="">' + esc(t('remOffOn')) + '</button>'
+          : '<span class="nowrap"><input type="time" class="short" style="min-width:8.6em" value="' + esc(o || S.setup.sessTime || '18:00') + '" data-in="remday" data-i="' + i + '"> <button class="link small" data-a="remDay" data-i="' + i + '" data-v="off">' + esc(t('remOff')) + '</button></span>')
+          : '<span class="muted">' + esc(t('remRest')) + '</span>') + '</div>';
+    }
+    return h + (S.push && S.push.on ? '' : '<p class="small">' + esc(t('remNeedPush')) + '</p>') + '</section>';
+  }
+  function sessionLabelFor(d) { if (typeof planOn === 'function' && planOn()) { var wo = planDay(d); return wo ? sessionTitle(wo) : ''; } var pl = sessionsFor(d) || []; return pl.length ? t('remHeartL', { m: pl.reduce(function (s, x) { return s + x[1]; }, 0) }) : ''; }
+  function syncSched() {
+    if (!S.push || !S.push.on) return;
+    var key = JSON.stringify(sched()); if (key === S.lastSched) return;
+    S.lastSched = key; save(); syncPush();
   }
   function syncPush() {
     if (!S.push || !S.push.on || !pushSupported()) return;
@@ -1197,7 +1236,7 @@
     var html;
     if (!S.setup) html = UI.introStep < NI() ? viewIntro() : UI.introStep === NI() ? viewWhy(true) : UI.introStep === NI() + 1 ? viewQuiz(false) : viewSetup(false);
     else {
-      maybeAdvance();
+      maybeAdvance(); try { syncSched(); } catch (e) {}
       var v = UI.sub || UI.tab;
       html = v === 'today' ? viewToday() : v === 'food' ? viewFood() : v === 'why' ? viewWhy() : v === 'progress' ? viewProgress() : v === 'me' ? viewSettings() :
         v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'session' ? viewSession() : v === 'block' ? viewBlock() : v === 'quiz' ? viewQuiz(true) : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
@@ -1311,6 +1350,7 @@
     fsup: function (d) { UI.fd[d.k] = !UI.fd[d.k]; rerender(); },
     fcat: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.c[d.k] = Math.max(0, (f.c[d.k] || 0) + (+d.v)); save(); rerender(); },
     fbad2: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.bad = f.bad || {}; f.bad[d.k] = !f.bad[d.k]; save(); rerender(); },
+    remDay: function (d) { S.setup.sessDays = S.setup.sessDays || {}; if (d.v) S.setup.sessDays[d.i] = d.v; else delete S.setup.sessDays[d.i]; save(); syncSched(); rerender(); },
     nutTog: function (d) { UI.nut = UI.nut || {}; UI.nut[d.k] = !UI.nut[d.k]; rerender(); },
     nutAll: function () { UI.nutAll = !UI.nutAll; rerender(); },
     mfNew: function () { UI.mf = { tags: {} }; UI.mfErr = false; rerender(); },
@@ -1440,6 +1480,11 @@
     var due = nextCheck(), dd = addDays(today(), due).replace(/-/g, ''), ct = t('calCheck');
     lines.push('BEGIN:VEVENT', 'UID:healthspan-bodycheck@healthspan', 'DTSTAMP:' + stamp, 'DTSTART:' + dd + 'T' + S.setup.times[0].replace(':', '') + '00', 'DURATION:PT5M', 'RRULE:FREQ=WEEKLY;INTERVAL=4',
       'SUMMARY:' + ct, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ct, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+    for (var wi = 0; wi < 7; wi++) {
+      var wd = addDays(today(), wi);
+      schedItems(wd).forEach(function (x) { if (!x.t) return; var dd2 = wd.replace(/-/g, '');
+        lines.push('BEGIN:VEVENT', 'UID:healthspan-' + x.k + '-' + wi + '@healthspan', 'DTSTAMP:' + stamp, 'DTSTART:' + dd2 + 'T' + x.t.replace(':', '') + '00', 'DURATION:PT30M', 'RRULE:FREQ=' + (x.k === 'sess' || x.k === 'heart' ? 'WEEKLY' : 'DAILY'), 'SUMMARY:' + x.l, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + x.l, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'); });
+    }
     lines.push('END:VCALENDAR');
     var ics = lines.join('\r\n');
     var a = document.createElement('a');
@@ -1452,6 +1497,8 @@
     if (e.target.dataset && e.target.dataset.in === 'evetime') { S.setup.eveTime = e.target.value || '21:00'; save(); syncPush(); return; }
     var el = e.target, k = el.dataset && el.dataset.in; if (!k) return;
     if (k === 'mf') { if (UI.mf) UI.mf[el.dataset.k] = el.value; return; }
+    if (k === 'rem') { if (el.value) { S.setup[el.dataset.k] = el.value; save(); syncSched(); } return; }
+    if (k === 'remday') { if (el.value) { S.setup.sessDays = S.setup.sessDays || {}; S.setup.sessDays[el.dataset.i] = el.value; save(); syncSched(); } return; }
     if (k === 'supp') { if (!S.supp) S.supp = {}; S.supp[el.dataset.k] = el.value === '' ? '' : Math.max(0, +el.value); save(); return; }
     if (k === 'num') { var o = { rep: UI.sheet, bcStep: UI.bc, logStep: UI.log, walkStep: UI.walk }[el.dataset.ctx]; if (o) o[el.dataset.k] = el.value === '' ? null : Math.max(0, +el.value); if (e.type === 'change') setTimeout(rerender, 0); return; }
     if (k === 'qtext') { ans()[el.dataset.k] = el.value; save(); return; }

@@ -23,8 +23,8 @@ async function getSecrets() {
 }
 
 const TXT = {
-  en: { burst: (n: number, l: string) => `Burst ${n}: ${l}`, burstBody: "3 minutes, vigorous: only a few words before you need a breath. Tap Done when finished.", burstBody0: "3 minutes, vigorous. Then confirm yesterday's food against your plan and set today's.", check: "Your 4-week body check is due", checkBody: "About 3 minutes. It shows whether your bursts are paying off.", test: "Reminders are on", testBody: "You will get a notification at each burst time.", eveT: "End of day", eve: { hs: "Finish any bursts left, then check today's food against your plan while it's fresh.", myplan: "Finish any bursts left and your corrective block if you skipped it. Check today's food against your plan.", plus: "Evening BAT session, then your check-in. Check today's food against your plan." } },
-  fr: { burst: (n: number, l: string) => `Effort ${n} : ${l}`, burstBody: "3 minutes, intense : quelques mots seulement avant de reprendre votre souffle. Touchez Fait à la fin.", burstBody0: "3 minutes, intense. Puis confirmez votre alimentation d'hier par rapport au plan et fixez celui du jour.", check: "Votre bilan des 4 semaines est à faire", checkBody: "Environ 3 minutes. Il montre si vos efforts portent leurs fruits.", test: "Rappels activés", testBody: "Vous recevrez une notification à chaque heure d'effort.", eveT: "Fin de journée", eve: { hs: "Finissez les efforts restants, puis comparez votre alimentation du jour à votre plan tant que c'est frais.", myplan: "Finissez les efforts restants et votre bloc correctif si vous l'avez sauté. Comparez votre alimentation du jour à votre plan.", plus: "Séance BAT du soir, puis votre bilan. Comparez votre alimentation du jour à votre plan." } },
+  en: { burst: (n: number, l: string) => `Burst ${n}: ${l}`, burstBody: "3 minutes, vigorous: only a few words before you need a breath. Tap Done when finished.", burstBody0: "3 minutes, vigorous. Then confirm yesterday's food against your plan and set today's.", check: "Your 4-week body check is due", checkBody: "About 3 minutes. It shows whether your bursts are paying off.", test: "Reminders are on", testBody: "You will get a notification at each burst time.", eveT: "End of day", sessBody: "Open the app to start. Tap Done when you finish.", eve: { hs: "Finish any bursts left, then check today's food against your plan while it's fresh.", myplan: "Finish any bursts left and your corrective block if you skipped it. Check today's food against your plan.", plus: "Evening BAT session, then your check-in. Check today's food against your plan." } },
+  fr: { burst: (n: number, l: string) => `Effort ${n} : ${l}`, burstBody: "3 minutes, intense : quelques mots seulement avant de reprendre votre souffle. Touchez Fait à la fin.", burstBody0: "3 minutes, intense. Puis confirmez votre alimentation d'hier par rapport au plan et fixez celui du jour.", check: "Votre bilan des 4 semaines est à faire", checkBody: "Environ 3 minutes. Il montre si vos efforts portent leurs fruits.", test: "Rappels activés", testBody: "Vous recevrez une notification à chaque heure d'effort.", eveT: "Fin de journée", sessBody: "Ouvrez l'appli pour commencer. Touchez Fait à la fin.", eve: { hs: "Finissez les efforts restants, puis comparez votre alimentation du jour à votre plan tant que c'est frais.", myplan: "Finissez les efforts restants et votre bloc correctif si vous l'avez sauté. Comparez votre alimentation du jour à votre plan.", plus: "Séance BAT du soir, puis votre bilan. Comparez votre alimentation du jour à votre plan." } },
 };
 
 const okTime = (s: unknown) => typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
@@ -72,6 +72,15 @@ async function tick() {
       const r = await send(s, { title: t.eveT, body: (t.eve as Record<string, string>)[s.app] || t.eve.hs, url: "./", tag: "eve" });
       if (r !== "gone") { done[ekey] = true; changed = true; sent++; }
     }
+    const items = Array.isArray(s.sched) ? s.sched : [];
+    for (const it of items) {
+      if (!it || it.date !== date || !okTime(it.t)) continue;
+      const skey = `${date}#s:${it.k}`;
+      if (done[skey] || !due(it.t)) continue;
+      const r = await send(s, { title: String(it.l || "").slice(0, 100), body: t.sessBody, url: "./", tag: `sess-${it.k}` });
+      if (r === "gone") break;
+      done[skey] = true; changed = true; sent++;
+    }
     const ckey = `${date}#check`;
     if (s.check_due && date >= String(s.check_due).slice(0, 10) && !done[ckey] && due(s.times[0])) {
       const r = await send(s, { title: t.check, body: t.checkBody, url: "./", tag: "bodycheck" });
@@ -111,13 +120,15 @@ Deno.serve(async (req) => {
     const tz = okTz(body.tz) ? String(body.tz) : "UTC";
     const eve = okTime(body.eve) ? String(body.eve) : null;
     const app = ["hs", "plus", "myplan"].includes(String(body.app)) ? String(body.app) : "hs";
+    const sched = (Array.isArray(body.sched) ? body.sched : []).slice(0, 40).filter((x: Record<string, unknown>) => x && typeof x.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && okTime(x.t) && typeof x.k === "string" && /^[a-z]{1,12}$/.test(x.k))
+      .map((x: Record<string, unknown>) => ({ date: x.date, t: x.t, k: x.k, l: String(x.l || "").slice(0, 100) }));
     const checkDue = typeof body.checkDue === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.checkDue) ? body.checkDue : null;
     if (typeof p256dh !== "string" || typeof auth !== "string" || p256dh.length > 200 || auth.length > 100) return json({ error: "keys" }, 400);
     if (!times.length || !times.every(okTime)) return json({ error: "times" }, 400);
-    await sql`insert into healthspan.subscriptions (endpoint, p256dh, auth, tz, lang, times, labels, check_due, eve, app, updated_at)
-      values (${endpoint}, ${p256dh}, ${auth}, ${tz}, ${lang}, ${times}, ${labels}, ${checkDue}, ${eve}, ${app}, now())
+    await sql`insert into healthspan.subscriptions (endpoint, p256dh, auth, tz, lang, times, labels, check_due, eve, app, sched, updated_at)
+      values (${endpoint}, ${p256dh}, ${auth}, ${tz}, ${lang}, ${times}, ${labels}, ${checkDue}, ${eve}, ${app}, ${sql.json(sched)}, now())
       on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz, lang = excluded.lang,
-        times = excluded.times, labels = excluded.labels, check_due = excluded.check_due, eve = excluded.eve, app = excluded.app, updated_at = now()`;
+        times = excluded.times, labels = excluded.labels, check_due = excluded.check_due, eve = excluded.eve, app = excluded.app, sched = excluded.sched, updated_at = now()`;
     if (body.action === "test") {
       const t = TXT[lang];
       const r = await send({ endpoint, p256dh, auth }, { title: t.test, body: t.testBody, url: "./", tag: "test" });
