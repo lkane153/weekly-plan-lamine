@@ -461,6 +461,57 @@
     return '<section class="card"><h2>' + esc(t('mfListTitle')) + '</h2>' + (L2.length ? L2.map(function (m) { return '<div class="trow small"><span>' + esc(m.n) + (m.por ? ' <span class="muted">· ' + esc(m.por) + '</span>' : '') + '</span><button class="link small" data-a="mfEdit" data-k="' + m.id + '">' + esc(t('edit')) + '</button></div>'; }).join('') : '<p class="small muted">' + esc(t('mfNone')) + '</p>') +
       '<button class="secondary" data-a="mfNew">+ ' + esc(t('mfAdd')) + '</button></section>';
   }
+  // ---------- nutrients from food + supplements vs Dietary Reference Intakes ----------
+  var SUPS = ['vd', 'o3', 'mv', 'mgS', 'chol'], SUPL = { vd: 'supVd', o3: 'o3', mv: 'mv', mgS: 'supMg', chol: 'supChol' };
+  var NUTS = ['vd', 'b12', 'fol', 'ca', 'mg', 'kk', 'fe', 'zn', 'vc', 'va', 'vk', 'o3', 'chol'];
+  var NUT_U = { vd: 'µg', b12: 'µg', fol: 'µg', ca: 'mg', mg: 'mg', kk: 'mg', fe: 'mg', zn: 'mg', vc: 'mg', va: 'µg', vk: 'µg', o3: 'mg', chol: 'mg' };
+  function suppDose() { var d = S.supp || {}; return { vd: +d.vd || 2000, o3: +d.o3 || 500, mg: +d.mg || 200, chol: +d.chol || 250, mvD: d.mvD == null || d.mvD === '' ? 600 : +d.mvD, mvZn: d.mvZn == null || d.mvZn === '' ? 11 : +d.mvZn, mvMg: d.mvMg == null || d.mvMg === '' ? 50 : +d.mvMg }; }
+  // US National Academies DRIs (RDA or AI) and tolerable upper limits; omega-3 = 250 mg EPA+DHA
+  function dri() {
+    var x = su(), m = x.sex !== 'f', age = +x.age || 40, old = age >= 51, vold = age >= 71;
+    return {
+      vd: [vold ? 20 : 15, 100], b12: [2.4, 0], fol: [400, 0], ca: [(!m && old) || vold ? 1200 : 1000, old ? 2000 : 2500],
+      mg: [m ? (age < 31 ? 400 : 420) : (age < 31 ? 310 : 320), 350], kk: [m ? 3400 : 2600, 0], fe: [m || old ? 8 : 18, 45],
+      zn: [m ? 11 : 8, 40], vc: [m ? 90 : 75, 2000], va: [m ? 900 : 700, 0], vk: [m ? 120 : 90, 0], o3: [250, 0], chol: [m ? 550 : 425, 3500]
+    };
+  }
+  function dayNut(f) {
+    var n = {}, M = W.MICRO || {}, d = suppDose(), m = su().sex !== 'f';
+    NUTS.forEach(function (k) { n[k] = 0; });
+    Object.keys(f.c || {}).forEach(function (c) { var v = M[c]; if (!v) return; NUTS.forEach(function (k) { n[k] += (v[k] || 0) * (f.c[c] || 0); }); });
+    var supMg = 0;
+    if (f.vd) n.vd += d.vd / 40;
+    if (f.o3) n.o3 += d.o3;
+    if (f.mgS) { n.mg += d.mg; supMg += d.mg; }
+    if (f.chol) n.chol += d.chol;
+    if (f.mv) { n.vd += d.mvD / 40; n.zn += d.mvZn; n.mg += d.mvMg; supMg += d.mvMg; n.b12 += 6; n.fol += 400; n.ca += 120; n.vc += 90; n.va += m ? 900 : 700; n.vk += 25; n.fe += m ? 0 : 8; }
+    n._supMg = supMg; return n;
+  }
+  function nutBlock(f, key, partial) {
+    var n = dayNut(f), R = dri(), low = [], over = [], met = [];
+    NUTS.forEach(function (k) {
+      var v = n[k], r = R[k], ul = r[1], chk = k === 'mg' ? n._supMg : v;
+      if (ul && chk > ul) over.push(k); else if (v < r[0]) low.push(k); else met.push(k);
+    });
+    var open = (UI.nut || {})[key], name = function (k) { return t('nut_' + k)[0]; };
+    var h = '<div class="nutbox"><button class="nuthead" data-a="nutTog" data-k="' + key + '" aria-expanded="' + !!open + '"><span class="grow"><span class="strong small">' + esc(t(partial ? 'nutTitleSoFar' : 'nutTitle', { m: met.length, n: NUTS.length })) + '</span>' +
+      (over.length ? '<br><span class="tiny" style="color:var(--warn)">' + esc(t('nutOver')) + ': ' + esc(over.map(name).join(', ')) + '</span>' : '') +
+      (low.length ? '<br><span class="tiny accent2">' + esc(t('nutLow')) + ': ' + esc(low.map(name).join(', ')) + '</span>' : '') + '</span><span aria-hidden="true">' + (open ? '▴' : '▾') + '</span></button>';
+    if (!open) return h + '</div>';
+    var bar = function (k, cls) {
+      var r = R[k], v = n[k], chk = k === 'mg' ? n._supMg : v, isOver = cls === 'over', pct = Math.min(100, Math.round(100 * (isOver ? 1 : v / r[0])));
+      return '<div class="nutrow"><div class="row small"><span>' + esc(name(k)) + '</span><span class="strong ' + (isOver ? 'warn' : 'accent2') + '">' + (isOver ? dec(Math.round(chk)) + ' ' + NUT_U[k] + ' · ' + esc(t('nutLimit')) + ' ' + r[1] : dec(Math.round(v)) + ' / ' + r[0] + ' ' + NUT_U[k]) + '</span></div>' +
+        '<div class="nbar"><i class="' + cls + '" style="width:' + pct + '%"></i></div><div class="tiny muted">' + esc(isOver ? t(k === 'mg' ? 'nutOverMg' : 'nutOverHint') : t('nut_' + k)[1]) + '</div></div>';
+    };
+    h += over.map(function (k) { return bar(k, 'over'); }).join('') + low.map(function (k) { return bar(k, 'low'); }).join('');
+    if (met.length) h += (UI.nutAll ? met.map(function (k) { return bar(k, 'ok'); }).join('') : '<button class="link small" data-a="nutAll">' + esc(t('nutMet', { n: met.length, l: met.slice(0, 4).map(name).join(', ') })) + '</button>');
+    return h + '<p class="tiny muted">' + esc(t('nutNote')) + '</p></div>';
+  }
+  function suppSettings() {
+    var d = suppDose(), f = function (k, lab, v) { return '<label class="small">' + esc(t(lab)) + '<input type="number" inputmode="numeric" min="0" step="1" value="' + v + '" data-in="supp" data-k="' + k + '"></label>'; };
+    return '<section class="card"><h2>' + esc(t('suppDoseTitle')) + '</h2><p class="small muted">' + esc(t('suppDoseIntro')) + '</p><div class="grid2">' +
+      f('vd', 'sdVd', d.vd) + f('o3', 'sdO3', d.o3) + f('mg', 'sdMg', d.mg) + f('chol', 'sdChol', d.chol) + f('mvD', 'sdMvD', d.mvD) + f('mvZn', 'sdMvZn', d.mvZn) + f('mvMg', 'sdMvMg', d.mvMg) + '</div></section>';
+  }
   function catEditor(f, dkey) {
     var a = catAims(), noMeat = diet().vegetarian || diet().vegan, noFish = noMeat || diet().fishallergy;
     var rows = CATROWS.filter(function (k) {
@@ -485,7 +536,7 @@
         var on = !!(f.bad || {})[k]; return '<button class="opt' + (on ? ' bad' : '') + '" aria-pressed="' + on + '" data-a="fbad2" data-d="' + dkey + '" data-k="' + k + '">' + esc(t(k === 'sug' ? 'bad_sugar' : 'bad_' + k)) + '</button>';
       }).join('') + '</div>';
     h += '<div class="row lab"><span>' + esc(t('supps')) + '</span><span class="accent nt">' + esc(t('aim', { v: t('aimDaily') })) + '</span></div><div class="grid2">' +
-      ['mv', 'o3'].map(function (k) { return opt(t(k), !!f[k], true, 'fsup2', 'data-d="' + dkey + '" data-k="' + k + '"'); }).join('') + '</div>';
+      SUPS.map(function (k) { return opt(t(SUPL[k]), !!f[k], true, 'fsup2', 'data-d="' + dkey + '" data-k="' + k + '"'); }).join('') + '</div>' + '<p class="tiny muted">' + esc(t('supMgHint')) + '</p>';
     return h;
   }
   function foodOf(d) { var dd = day(d); if (!dd.food || (!dd.food.c && !isSaved(dd.food))) { dd.food = blankFood(); var lf = S.lastFast || (S.answers && S.answers.fast); if (lf) { dd.food.fast = lf; if (lf === 'other') dd.food.fastOther = S.lastFastOther || (S.answers && S.answers.fastOther) || ''; } } return dd.food; }
@@ -522,9 +573,9 @@
     } else if (!isSaved(ys) && (morning || UI.yEdit || (ys && ys.c && Object.keys(ys.c).length))) {
       var fy = foodOf(y);
       h += '<section class="card"><div class="row"><h2>' + esc(t('yFoodTitle')) + '</h2><button class="link small" data-a="tab" data-to="food">' + esc(t('foodGuideLink')) + '</button></div><p class="small muted">' + esc(t(planOfDay(fy) ? 'pvEditIntro' : 'yFoodIntro')) + '</p>' +
-        catEditor(fy, 'y') + macroBars(sumCats(fy), TG) + '<button class="primary" data-a="saveDay" data-d="y">' + esc(t('saveYesterday')) + '</button></section>';
+        catEditor(fy, 'y') + macroBars(sumCats(fy), TG) + nutBlock(fy, 'y') + '<button class="primary" data-a="saveDay" data-d="y">' + esc(t('saveYesterday')) + '</button></section>';
     } else if (isSaved(ys)) {
-      h += '<section class="card"><div class="row"><h2>' + esc(t('yFoodTitle')) + '</h2><span class="savedline">' + esc(t('foodSaved', { s: ys.score + ' / 100', p: ys.protein })) + '</span></div>' + viewDeviation(ys) +
+      h += '<section class="card"><div class="row"><h2>' + esc(t('yFoodTitle')) + '</h2><span class="savedline">' + esc(t('foodSaved', { s: ys.score + ' / 100', p: ys.protein })) + '</span></div>' + viewDeviation(ys) + nutBlock(ys, 'ys') +
         '<button class="link small" data-a="toggleBreak">' + esc(UI.showBreak ? t('hideBreakdown') : t('showBreakdown')) + '</button>' + (UI.showBreak ? viewBreakdown(ys) : '') +
         '<button class="link small" data-a="editDay" data-d="y">' + esc(t('editYesterday')) + '</button></section>';
     }
@@ -538,7 +589,7 @@
       dev.map(function (d) { return esc(t('pvYest', { n: d.n, v: d.lim ? (d.had ? t('pvHadLim') : t('pvSkipLim')) : t('pvRow', { p: d.pl, h: d.had }) })); }).concat(miss.map(function (x) { return esc(W.SCORE_PARTS[L()][x[0]][1]); })).join('<br>') + '</div>';
     var empty = !Object.keys(ft.c || {}).some(function (k) { return ft.c[k]; }), src = ys && (planOfDay(ys) || (ys.c && ys));
     if (empty && !hasPlan && src && Object.keys(src.c || {}).length) h += '<button class="link small" data-a="pvCopy">' + esc(t('pvCopy')) + '</button>';
-    h += catEditor(ft, 't') + macroBars(sumCats(ft), TG, 'plan');
+    h += catEditor(ft, 't') + macroBars(sumCats(ft), TG, 'plan') + nutBlock(ft, 't', true);
     return h + (hasPlan ? '<button class="primary" data-a="saveDay" data-d="t">' + esc(t('pvSaveAte')) + '</button><button class="link small" data-a="pvPlan">' + esc(t('pvReplan')) + '</button>'
       : '<button class="primary" data-a="pvPlan">' + esc(t('pvSavePlan')) + '</button><button class="link small" data-a="saveDay" data-d="t">' + esc(t('saveToday')) + '</button>') + '</section>';
   }
@@ -818,7 +869,7 @@
         '<div class="lab">' + esc(t('eveTitle')) + '</div><p class="small muted">' + esc(t('eveBody')) + '</p><div class="row"><div class="opts narrow">' + opt(t('eveOff'), !S.setup.eveOn, false, 'eveSet', 'data-v="0"') + opt(t('eveOn'), !!S.setup.eveOn, false, 'eveSet', 'data-v="1"') + '</div></div>' + (S.setup.eveOn ? '<label class="row">' + esc(t('eveTime')) + '<input type="time" class="short wide" value="' + esc(S.setup.eveTime || '21:00') + '" data-in="evetime"></label>' : '') +
         '<p class="small muted">' + esc(t('pushPrivacy')) + '</p><p class="small">' + esc(t('calBody')) + '</p><button class="secondary" data-a="ics">' + esc(t('calBtn')) + '</button></section>' +
       '<section class="card"><h2>' + esc(t('installTitle')) + '</h2><p class="small">' + esc(t('installBody')) + '</p></section>' +
-      mfSettings() +
+      mfSettings() + suppSettings() +
       '<section class="card"><h2>' + esc(t('dataTitle')) + '</h2><p class="small">' + esc(t('dataBody')) + '</p><button class="secondary" data-a="export">' + esc(t('exportBtn')) + '</button>' +
       '<label class="secondary filebtn">' + esc(t('importBtn')) + '<input type="file" accept="application/json,.json" data-in="import" hidden></label><button class="danger" data-a="reset">' + esc(t('resetBtn')) + '</button></section>' +
       '<p class="tiny muted">' + esc(t('disclaimer')) + '</p></main>';
@@ -1283,6 +1334,8 @@
     fsup: function (d) { UI.fd[d.k] = !UI.fd[d.k]; rerender(); },
     fcat: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.c[d.k] = Math.max(0, (f.c[d.k] || 0) + (+d.v)); save(); rerender(); },
     fbad2: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.bad = f.bad || {}; f.bad[d.k] = !f.bad[d.k]; save(); rerender(); },
+    nutTog: function (d) { UI.nut = UI.nut || {}; UI.nut[d.k] = !UI.nut[d.k]; rerender(); },
+    nutAll: function () { UI.nutAll = !UI.nutAll; rerender(); },
     mfNew: function () { UI.mf = { tags: {} }; UI.mfErr = false; rerender(); },
     mfEdit: function (d) { var m = myFoods().filter(function (x) { return x.id === d.k; })[0]; if (m) { UI.mf = JSON.parse(JSON.stringify(m)); UI.mf.tags = UI.mf.tags || {}; UI.mfErr = false; rerender(); } },
     mfCancel: function () { UI.mf = null; rerender(); },
@@ -1431,6 +1484,7 @@
     if (e.target.dataset && e.target.dataset.in === 'evetime') { S.setup.eveTime = e.target.value || '21:00'; save(); syncPush(); return; }
     var el = e.target, k = el.dataset && el.dataset.in; if (!k) return;
     if (k === 'mf') { if (UI.mf) UI.mf[el.dataset.k] = el.value; return; }
+    if (k === 'supp') { if (!S.supp) S.supp = {}; S.supp[el.dataset.k] = el.value === '' ? '' : Math.max(0, +el.value); save(); return; }
     if (k === 'num') { var o = { rep: UI.sheet, bcStep: UI.bc, logStep: UI.log, walkStep: UI.walk }[el.dataset.ctx]; if (o) o[el.dataset.k] = el.value === '' ? null : Math.max(0, +el.value); if (e.type === 'change') setTimeout(rerender, 0); return; }
     if (k === 'setcell') { var l2 = plog(today()); l2.ex = l2.ex || {}; var e2 = l2.ex[el.dataset.ex] = l2.ex[el.dataset.ex] || {}; e2.sets = e2.sets || {}; if (el.dataset.u) e2.u = el.dataset.u; var c2 = e2.sets[el.dataset.k] = e2.sets[el.dataset.k] || {}; c2[el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
     if (k === 'setv') { var l = plog(today()); l.ex = l.ex || {}; l.ex[el.dataset.ex] = l.ex[el.dataset.ex] || {}; l.ex[el.dataset.ex][el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
