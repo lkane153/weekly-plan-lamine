@@ -917,8 +917,9 @@
     return '<main class="screen timer ' + p[0] + '">' + backLink(UI.timerBack || 'heart', t('back')) + '<h1>' + esc(UI.timerProg === 'jw' ? t('jwTitle') : t('timerTitle')) + '</h1>' +
       '<div class="tphase">' + esc(label) + '</div>' + (p[2] ? '<div class="tround">' + esc(UI.timerProg === 'jw' ? t('roundOf5', { r: p[2] }) : t('round', { r: p[2] })) + '</div>' : '') +
       '<div class="tclock">' + Math.floor(tm.left / 60) + ':' + pad(tm.left % 60) + '</div>' +
+      (function () { var PH = intPH(), nx = PH[tm.idx + 1], tot = tm.left; for (var q = tm.idx + 1; q < PH.length; q++) tot += PH[q][1]; var lb = { warm: t('warm'), hard: t('hard'), easy: t('easy'), cool: t('cool'), fast: t('fastLbl'), slow: t('slowLbl') }; return '<div class="tnext">' + (nx ? esc(t('nextUp', { x: lb[nx[0]] })) + ' · ' : '') + esc(t('totalLeft', { v: Math.floor(tot / 60) + ':' + pad(tot % 60) })) + '</div>'; })() +
       '<button class="primary" data-a="intToggle">' + esc(tm.running ? t('pause') : (tm.idx || tm.left !== PH[0][1] ? t('resume') : t('start'))) + '</button>' +
-      '<button class="secondary" data-a="intFinish">' + esc(t('finish')) + '</button><p class="small muted">' + esc(UI.timerProg === 'jw' ? t('jwHint') : t('timerHint')) + '</p></main>';
+      '<button class="secondary" data-a="intFinish">' + esc(t('finish')) + '</button><button class="opt wide' + (S.voiceOff ? '' : ' on') + '" aria-pressed="' + !S.voiceOff + '" data-a="voiceTog">' + esc(t(S.voiceOff ? 'voiceOff' : 'voiceOn')) + '</button><p class="small muted">' + esc(UI.timerProg === 'jw' ? t('jwHint') : t('timerHint')) + '</p></main>';
   }
 
   // ---------- settings ----------
@@ -1192,10 +1193,12 @@
     }
     return h + '<p class="tiny muted">' + esc(t('planSource')) + '</p></main>';
   }
+  function walkPace(min, km) { var s0 = Math.round(min * 60 / km); return Math.floor(s0 / 60) + ':' + pad(s0 % 60) + ' /km'; }
   function viewWalkSheet() {
     var w = UI.walk;
     return '<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(t('jwTitle')) + '"><div class="row"><h2 class="h2big">' + esc(t('jwTitle')) + '</h2><button class="round" aria-label="' + esc(t('close')) + '" data-a="closeWalk">×</button></div>' +
       '<section class="card"><div class="strong">' + esc(t('minutes')) + '</div>' + stepper('walkStep', 'min', w.min, '') + '</section>' +
+      '<section class="card"><div class="strong">' + esc(t('jwKm')) + '</div><input class="bignum" type="number" inputmode="decimal" step="0.01" min="0" value="' + (w.km == null ? '' : esc(w.km)) + '" placeholder="–" data-in="num" data-ctx="walkStep" data-k="km" aria-label="km"><p class="tiny muted">' + esc(t('jwKmHint')) + '</p></section>' +
       '<section class="card"><div class="strong">' + esc(t('jwTalkQ')) + '</div>' + [t('talk0'), t('talk1'), t('talk2')].map(function (x, i) { return '<button class="opt wide' + (w.talk === i ? ' on' : '') + '" data-a="walkTalk" data-v="' + i + '">' + esc(x) + '</button>'; }).join('') +
       '<p class="small muted">' + esc(t('jwCredit')) + '</p></section><button class="primary" data-a="saveWalk">' + esc(t('save')) + '</button></div></div>';
   }
@@ -1248,7 +1251,7 @@
     if (walks.length) {
       var wm = weeks.map(function (mon) { var m = 0; for (var i = 0; i < 7; i++) { var l = (S.plan || {})[addDays(mon, i)]; if (l && l.type === 'walk') m += +l.min || 0; } return m || null; });
       h += '<div class="tiny muted">' + esc(t('walkMinWk')) + '</div>' + bars(wm, 120, 120, labels) +
-        walks.slice(-5).reverse().map(function (d) { var l = S.plan[d]; return '<div class="trow small"><span class="muted">' + esc(fmtDate(d)) + '</span><span>' + l.min + ' min' + (l.talk != null ? ' · ' + esc(t(l.talk >= 1 ? 'walkHard' : 'walkEasy')) : '') + '</span></div>'; }).join('');
+        walks.slice(-5).reverse().map(function (d) { var l = S.plan[d]; return '<div class="trow small"><span class="muted">' + esc(fmtDate(d)) + '</span><span>' + l.min + ' min' + (l.km ? ' · ' + dec(l.km) + ' km · ' + walkPace(l.min, l.km) : '') + (l.talk != null ? ' · ' + esc(t(l.talk >= 1 ? 'walkHard' : 'walkEasy')) : '') + '</span></div>'; }).join('');
     } else h += '<p class="small muted">' + esc(t('noData')) + '</p>';
     h += '</section>';
     var lds = allLadders();
@@ -1423,12 +1426,37 @@
     stopTicker(); UI.timer = { kind: kind, left: 30 }; beep(1); rerender();
     ticker = setInterval(function () { UI.timer.left--; if (UI.timer.left <= 0) { stopTicker(); UI.timer.left = 0; beep(3); } rerender(); }, 1000);
   }
+  // ---------- interval timer: wall-clock ticks, spoken and vibration cues per phase ----------
+  function intPH() { return progPhases(); }
+  function intRounds() { return intPH().reduce(function (m, p) { return Math.max(m, p[2] || 0); }, 0); }
+  function say(txt) {
+    if (S.voiceOff || !window.speechSynthesis) return;
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = L() === 'fr' ? 'fr-FR' : 'en-GB'; u.rate = 1; speechSynthesis.speak(u); } catch (e) {}
+  }
+  function phaseSay(p) {
+    var k = p[0], hard = k === 'fast' || k === 'hard';
+    return (hard && p[2] ? t('sayRound', { r: p[2], n: intRounds() }) + ' ' : '') + t('say_' + k) + ', ' + t('sayMin', { m: Math.round(p[1] / 60) });
+  }
+  var VIB = { fast: [500, 200, 500, 200, 500], hard: [500, 200, 500, 200, 500], slow: [900], easy: [900], warm: [900], cool: [200, 100, 200, 100, 200, 100, 200] };
+  function cuePhase(p) {
+    beep(p[0] === 'fast' || p[0] === 'hard' ? 3 : 1);
+    try { if (navigator.vibrate) navigator.vibrate(VIB[p[0]] || 300); } catch (e) {}
+    say(phaseSay(p));
+  }
   function intTick() {
-    var tm = UI.timer; tm.left--;
-    var PH = progPhases(); if (tm.left <= 0) { tm.idx++; if (tm.idx >= PH.length) { stopTicker(); tm.running = false; tm.idx = PH.length - 1; tm.left = 0; beep(3); } else { tm.left = PH[tm.idx][1]; beep(PH[tm.idx][0] === 'hard' || PH[tm.idx][0] === 'fast' ? 2 : 1); } }
-    tm.elapsed = (tm.elapsed || 0) + 1;
+    var tm = UI.timer, now = Date.now(), PH = intPH(), dt = tm.ts ? Math.max(1, Math.round((now - tm.ts) / 1000)) : 1; tm.ts = now;
+    for (var s0 = 0; s0 < dt && tm.running; s0++) {
+      tm.left--; tm.elapsed = (tm.elapsed || 0) + 1;
+      if (tm.left === 10 && PH[tm.idx + 1]) { say(t('saySoon', { x: t('say_' + PH[tm.idx + 1][0]) })); try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) {} }
+      if (tm.left <= 0) {
+        tm.idx++;
+        if (tm.idx >= PH.length) { stopTicker(); tm.running = false; tm.idx = PH.length - 1; tm.left = 0; beep(3); say(t('sayDone', { m: Math.round(tm.elapsed / 60) })); keepAwake(false); }
+        else { tm.left = PH[tm.idx][1]; cuePhase(PH[tm.idx]); }
+      }
+    }
     if ((UI.sub === 'timer')) rerender();
   }
+
 
   // ---------- actions ----------
   var A = {
@@ -1561,7 +1589,7 @@
     walkStep: function (d) { UI.walk.min = Math.max(0, (+UI.walk.min || 0) + 5 * (+d.d)); rerender(); },
     walkTalk: function (d) { UI.walk.talk = +d.v; rerender(); },
     saveWalk: function () {
-      var w = UI.walk, l = plog(today()); l.done = true; l.type = 'walk'; l.min = +w.min || 0; l.talk = w.talk;
+      var w = UI.walk, l = plog(today()); l.done = true; l.type = 'walk'; l.min = +w.min || 0; l.talk = w.talk; l.km = +w.km > 0 ? Math.round(+w.km * 100) / 100 : null;
       if (w.talk != null && w.talk >= 1) { var dd = day(today()); for (var i = 0; i < 3; i++) if (!dd.b[i]) dd.b[i] = { ex: 'walk', via: 'walk', talk: w.talk, n: null, at: Date.now() }; }
       save(); UI.walk = null; UI.sub = null; UI.tab = 'today'; UI.toast = t('sessionLogged') + (w.talk >= 1 ? ' ' + t('coveredToast') : ''); render();
     },
@@ -1594,13 +1622,15 @@
     logStep: function (d) { var step = d.k === 'min' ? 5 : 1; UI.log[d.k] = Math.max(0, (+UI.log[d.k] || 0) + step * (+d.d)); rerender(); },
     logEffort: function (d) { UI.log.effort = +d.v; rerender(); },
     saveLog: function () { var l = UI.log; hsDay(l.d)[l.k + l.j] = { min: +l.min || 0, effort: l.effort || 5, num: l.k === 'rec' ? null : l.num }; save(); UI.log = null; rerender(); },
+    voiceTog: function () { S.voiceOff = !S.voiceOff; save(); if (!S.voiceOff) say(t('voiceOnSay')); rerender(); },
     intToggle: function () {
       if (!UI.timer || UI.timer.kind !== 'int') UI.timer = { kind: 'int', idx: 0, left: progPhases()[0][1], running: false, elapsed: 0 };
       var tm = UI.timer;
-      if (tm.running) { stopTicker(); tm.running = false; } else { stopTicker(); tm.running = true; beep(1); ticker = setInterval(intTick, 1000); }
+      if (tm.running) { stopTicker(); tm.running = false; keepAwake(false); try { speechSynthesis.cancel(); } catch (e) {} } else { stopTicker(); tm.running = true; tm.ts = Date.now(); beep(1); keepAwake(true); say((tm.elapsed ? t('sayResume') + ' ' : '') + phaseSay(intPH()[tm.idx])); ticker = setInterval(intTick, 1000); }
       rerender();
     },
     intFinish: function () {
+      keepAwake(false); try { speechSynthesis.cancel(); } catch (e) {}
       stopTicker();
       if (UI.timerProg === 'jw') { var mm = UI.timer && UI.timer.elapsed ? Math.max(5, Math.round(UI.timer.elapsed / 60)) : 40; UI.timer = null; UI.timerProg = null; UI.sub = 'session'; UI.walk = { min: mm, talk: null }; render(); return; } var mins = UI.timer && UI.timer.elapsed ? Math.max(5, Math.round(UI.timer.elapsed / 60)) : 40;
       var td = today(), plan = sessionsFor(td), j = -1; plan.forEach(function (x, i) { if (x[0] === 'int') j = i; });
