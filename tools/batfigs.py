@@ -37,3 +37,17 @@ OUT['bat:legrot'] = figure(P(j1, marks=lambda j: mark(j['ankle2'], 6)) + cap('he
 json.dump(OUT, open('/tmp/batfig/figs.json', 'w'))
 html = '<html><body style="width:420px;background:#fff">' + ''.join(f'<div>{k}</div>' + v for k, v in OUT.items()) + '</body></html>'
 open('/tmp/batfig/p.html', 'w').write(html); print(len(OUT))
+
+# ---- day 3: chest-pelvis alignment (feet on the wall at 90/90, towel under the hips, ball between the knees)
+def wall(j):
+    x = j['ankle'][0] + 6
+    return line((x, 62), (x, GROUND), PROP, 4)
+def towel(j): return f'<rect x="{j["hip"][0]-12:.0f}" y="{GROUND-6:.0f}" width="22" height="6" rx="2" fill="#B4B2A9"/>'
+def ball(j): return f'<circle cx="{j["knee"][0]:.1f}" cy="{j["knee"][1]:.1f}" r="5" fill="#B5D4F4"/>'
+j = lie(hip=(70, GROUND - 10), thigh=180, shin=90, ua=140, fa=60)
+OUT['bat:pelvlift'] = figure(P(j, lambda j: wall(j) + towel(j) + ball(j), lambda j: mark(((j['hip'][0] * 2 + j['neck'][0]) / 3, j['hip'][1] - 6), 8)) + cap('feet on the wall, long soft exhale', 75), label='pelvic lift breathing')
+j = lie(hip=(70, GROUND - 10), thigh=180, shin=90, ua=170, fa=300)
+OUT['bat:recoil'] = figure(P(j, lambda j: wall(j) + towel(j) + ball(j), lambda j: mark(((j['hip'][0] * 2 + j['neck'][0]) / 3, j['hip'][1] - 6), 8) + mark((j['neck'][0] - 12, j['neck'][1] - 8), 5)) + cap('empty, pinch nose, false inhale 3 s', 75), label='elastic recoil')
+json.dump(OUT, open('/tmp/batfig/figs.json', 'w'))
+html = '<html><body style="width:420px;background:#fff">' + ''.join(f'<div>{k}</div>' + v for k, v in OUT.items()) + '</body></html>'
+open('/tmp/batfig/p.html', 'w').write(html)
