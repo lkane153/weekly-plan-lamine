@@ -593,6 +593,36 @@
       : '<button class="primary" data-a="pvPlan">' + esc(t('pvSavePlan')) + '</button><button class="link small" data-a="saveDay" data-d="t">' + esc(t('saveToday')) + '</button>') + '</section>';
   }
   // ---------- burst sheet ----------
+  // ---------- burst results over time + weight logging ----------
+  function burstHist() {
+    var by = {};
+    Object.keys(S.days || {}).sort().forEach(function (d) {
+      var b = (S.days[d] || {}).b || [];
+      b.forEach(function (r) { if (!r || r.n == null || r.n === '' || isNaN(+r.n)) return; var x = by[r.ex] = by[r.ex] || {}; (x[d] = x[d] || []).push(+r.n); });
+    });
+    return by;
+  }
+  function burstResults() {
+    var by = burstHist(), ids = Object.keys(by).filter(function (id) { return exL(id)[3]; });
+    var h = '<div class="lab">' + esc(t('burstResTitle')) + '</div><section class="card">';
+    if (!ids.length) return h + '<p class="small muted">' + esc(t('burstResEmpty')) + '</p></section>';
+    ids.forEach(function (id) {
+      var e = exL(id), days = Object.keys(by[id]).sort(), best = days.map(function (d) { return Math.max.apply(null, by[id][d]); });
+      var last = best[best.length - 1], prev = best.length > 1 ? best[best.length - 2] : null, diff = prev == null ? null : last - prev;
+      h += '<details class="exh"><summary><span class="strong small">' + esc(e[0]) + '</span><span class="small accent strong nowrap">' + (best.length > 1 && best[0] !== last ? best[0] + ' → ' : '') + last + ' ' + esc(e[3]) + '</span></summary>' +
+        (diff != null ? '<div class="tiny ' + (diff >= 0 ? 'accent' : 'muted') + '">' + esc(t('burstVsLast', { d: (diff > 0 ? '+' : '') + diff, u: e[3] })) + '</div>' : '') +
+        (best.length > 1 ? '<div class="tiny muted">' + esc(t('burstBest', { u: e[3] })) + '</div>' + lineChart(days.slice(-10).map(function (d, i) { return [fmtDate(d), best.slice(-10)[i]]; })) : '') +
+        days.slice(-6).reverse().map(function (d) { return '<div class="trow small"><span class="muted">' + esc(fmtDate(d)) + '</span><span>' + by[id][d].join(' / ') + ' ' + esc(e[3]) + '</span></div>'; }).join('') + '</details>';
+    });
+    return h + '</section>';
+  }
+  function weightEntry() {
+    var w = UI.wl || {}, lastW = wlog().filter(function (x) { return x.weight; }).slice(-1)[0];
+    return '<div class="wlform"><div class="strong small">' + esc(t('wlTitle')) + '</div>' + (lastW ? '<div class="tiny muted">' + esc(t('wlLast', { w: dec(lastW.weight), d: fmtDate(lastW.date) })) + '</div>' : '') +
+      '<div class="grid2"><label class="small">' + esc(t('wlWeight')) + '<input type="number" inputmode="decimal" step="0.1" min="20" max="400" value="' + (w.weight || '') + '" data-in="wl" data-k="weight"></label>' +
+      '<label class="small">' + esc(t('wlWaist')) + '<input type="number" inputmode="decimal" step="0.5" min="30" max="250" value="' + (w.waist || '') + '" data-in="wl" data-k="waist"></label></div>' +
+      (UI.wlErr ? '<p class="small" style="color:var(--warn)">' + esc(t('wlErr')) + '</p>' : '') + '<button class="secondary" data-a="wlSave">' + esc(t('save')) + '</button></div>';
+  }
   function viewBurstSheet() {
     var s = UI.sheet, e = exL(S.setup.ex[s.i]), last = lastResult(S.setup.ex[s.i], today());
     var notes = [t('talkNote0'), t('talkNote1'), t('talkNote2')];
@@ -720,7 +750,8 @@
       h += '<section class="card"><div class="row"><span class="strong">' + esc(g[0]) + '</span><span class="accent strong">' + esc(g[5]) + '</span></div>' + bars(g[1], g[2], g[3], labels) + '<p class="small muted">' + esc(g[4]) + '</p></section>';
     });
     var n = nums(), lg = wlog().slice(-8), tw = +su().target && su().goal !== 'keep' ? +su().target : null;
-    h += '<div class="lab">' + esc(t('weightTitle')) + '</div><section class="card">' + numbersCard(n);
+    h += burstResults();
+    h += '<div class="lab">' + esc(t('weightTitle')) + '</div><section class="card">' + weightEntry() + numbersCard(n);
     h += '<div class="strong small">' + esc(t('colWeight')) + '</div>' + lineChart(lg.filter(function (x) { return x.weight; }).map(function (x) { return [fmtDate(x.date), x.weight]; }), tw, n.lo, n.hi);
     var wr = lg.filter(function (x) { return x.waist && su().height; }).map(function (x) { return [fmtDate(x.date), Math.round(x.waist / su().height * 100) / 100]; });
     if (wr.length) h += '<div class="strong small">' + esc(t('colWhtr')) + '</div>' + lineChart(wr, 0.5, 0.4, 0.49);
@@ -1045,6 +1076,12 @@
     fcat: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.c[d.k] = Math.max(0, (f.c[d.k] || 0) + (+d.v)); save(); rerender(); },
     fbad2: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.bad = f.bad || {}; f.bad[d.k] = !f.bad[d.k]; save(); rerender(); },
     remDay: function (d) { S.setup.sessDays = S.setup.sessDays || {}; if (d.v) S.setup.sessDays[d.i] = d.v; else delete S.setup.sessDays[d.i]; save(); syncSched(); rerender(); },
+    wlSave: function () {
+      var w = UI.wl || {}, wt = +String(w.weight || '').replace(',', '.'), ws = +String(w.waist || '').replace(',', '.');
+      if (!(wt >= 20 && wt <= 400) && !(ws >= 30 && ws <= 250)) { UI.wlErr = true; return rerender(); }
+      logBody(wt >= 20 && wt <= 400 ? wt : null, ws >= 30 && ws <= 250 ? ws : null); try { trendAdjust(); } catch (e) {}
+      UI.wl = null; UI.wlErr = false; save(); UI.toast = t('toastSaved'); rerender();
+    },
     nutTog: function (d) { UI.nut = UI.nut || {}; UI.nut[d.k] = !UI.nut[d.k]; rerender(); },
     nutAll: function () { UI.nutAll = !UI.nutAll; rerender(); },
     mfNew: function () { UI.mf = { tags: {} }; UI.mfErr = false; rerender(); },
@@ -1152,6 +1189,7 @@
     if (k === 'mf') { if (UI.mf) UI.mf[el.dataset.k] = el.value; return; }
     if (k === 'rem') { if (el.value) { S.setup[el.dataset.k] = el.value; save(); syncSched(); } return; }
     if (k === 'remday') { if (el.value) { S.setup.sessDays = S.setup.sessDays || {}; S.setup.sessDays[el.dataset.i] = el.value; save(); syncSched(); } return; }
+    if (k === 'wl') { UI.wl = UI.wl || {}; UI.wl[el.dataset.k] = el.value; UI.wlErr = false; return; }
     if (k === 'supp') { if (!S.supp) S.supp = {}; S.supp[el.dataset.k] = el.value === '' ? '' : Math.max(0, +el.value); save(); return; }
     if (k === 'num') { var o = { rep: UI.sheet, bcStep: UI.bc, logStep: UI.log }[el.dataset.ctx]; if (o) o[el.dataset.k] = el.value === '' ? null : Math.max(0, +el.value); if (e.type === 'change') setTimeout(rerender, 0); return; }
     if (k === 'km') { if (UI.log) UI.log.num = el.value === '' ? null : Math.max(0, +el.value); return; }
