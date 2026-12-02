@@ -392,6 +392,7 @@
     var add = function (x, q) { if (!x || !q) return; ['k', 'p', 'c', 'f', 'sf', 'fb'].forEach(function (k) { T[k] += x[k] * q; }); Object.keys(x.t).forEach(function (k) { T[k] += x.t[k] * q; }); };
     CATROWS.forEach(function (k) { add(cat(k), (f.c || {})[k] || 0); });
     myFoods().forEach(function (m) { add(mfCat(m), (f.c || {})[m.id] || 0); });
+    dress().forEach(function (x) { add(dressCat(x), (f.c || {})[x.id] || 0); });
     LIMITS.forEach(function (k) { if ((f.bad || {})[k]) add(cat(k), 1); });
     return T;
   }
@@ -436,6 +437,42 @@
     var t0 = {}, g = m.tags || {};
     if (g.fv) t0.fv = 80; if (g.wg) t0.wg = 50; if (g.leg) t0.leg = 1; if (g.fish) t0.fish = 1; if (g.fsug) t0.fsug = +m.sg || 5;
     return { k: +m.k || 0, p: +m.p || 0, c: +m.c || 0, f: +m.f || 0, sf: +m.sf || 0, fb: +m.fb || 0, t: t0 };
+  }
+  // ---------- dressings: built-in recipes, 1 serving each, USDA SR28 (tools/dress.py) ----------
+  function dress() { return W.DRESS || []; }
+  function dressById(id) { return dress().filter(function (x) { return x.id === id; })[0]; }
+  function dressCat(x) { return { k: x.k, p: x.p, c: x.c, f: x.f, sf: x.sf, fb: x.fb, t: x.fsug ? { fsug: x.fsug } : {} }; }
+  function dressName(x) { return x.n[L() === 'fr' ? 1 : 0]; }
+  function dressSub(x) { return x.cu[L() === 'fr' ? 1 : 0] + ' · ' + x.k + ' kcal · ' + dec(x.f) + ' g ' + t('dFat'); }
+  function dressRows(f, dkey) {
+    var on = dress().filter(function (x) { return (f.c || {})[x.id]; }), open = UI.dressOpen, list = open ? dress() : on;
+    var h = '<div class="row lab"><span>' + esc(t('dLab')) + '</span><span class="accent nt">' + esc(t('aim', { v: t('aimOpt') })) + '</span></div>';
+    h += list.map(function (x) {
+      var c = (f.c || {})[x.id] || 0, nm = dressName(x);
+      return '<div class="prow"><div class="grow"><div class="strong small">' + esc(nm) + '</div><div class="tiny muted">' + esc(dressSub(x)) + ' · <button class="link tiny" data-a="dressOpen" data-k="' + x.id + '">' + esc(t('dRecipe')) + '</button></div></div>' +
+        '<button class="round sm" aria-label="− ' + esc(nm) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + x.id + '" data-v="-1">−</button><span class="cnt">' + c + '</span>' +
+        '<button class="round sm solid" aria-label="+ ' + esc(nm) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + x.id + '" data-v="1">+</button></div>';
+    }).join('');
+    return h + '<button class="link small" data-a="dressList">' + esc(open ? t('dHide') : t('dShow', { n: dress().length })) + '</button><p class="tiny muted">' + esc(t('dRowNote')) + '</p>';
+  }
+  function viewDressSheet() {
+    var x = dressById(UI.dress); if (!x) return '';
+    var fr = L() === 'fr', mi = (W.MICRO || {})[x.id] || {}, R = dri();
+    var top = ['vk', 'vc', 'ca', 'va', 'fol', 'mg'].map(function (k) { return [k, R[k] ? (mi[k] || 0) / R[k][0] : 0]; }).filter(function (p) { return p[1] >= 0.05; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 2);
+    var m = [['kcal', x.k], [t('mfF'), dec(x.f)], [t('mfSf'), dec(x.sf)], [t('mfC'), dec(x.c)], [t('mfP'), dec(x.p)], [t('dFsug'), dec(x.fsug)], [t('dNa'), x.na]];
+    return '<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(dressName(x)) + '"><div class="row"><h2 class="h2big">' + esc(dressName(x)) + '</h2><button class="round" aria-label="' + esc(t('close')) + '" data-a="dressClose">×</button></div>' +
+      '<p class="small muted">' + esc(x.cu[fr ? 1 : 0]) + ' · ' + esc(t('dMakes')) + '</p>' +
+      '<div class="lab">' + esc(t('dIng')) + '</div><ul class="small">' + x.ing.map(function (i) { return '<li>' + esc(i[fr ? 1 : 0]) + '</li>'; }).join('') + '</ul>' +
+      '<div class="lab">' + esc(t('dHow')) + '</div><ol class="small">' + (fr ? x.stf : x.st).map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ol>' +
+      '<div class="lab">' + esc(t('dUse')) + '</div><p class="small">' + esc(x.use[fr ? 1 : 0]) + '</p>' +
+      '<div class="lab">' + esc(t('dPer', { g: x.g })) + '</div>' + m.map(function (r) { return '<div class="trow small"><span>' + esc(r[0]) + '</span><span class="strong">' + esc(String(r[1])) + '</span></div>'; }).join('') +
+      (top.length ? '<p class="small">' + esc(t('dGood')) + ' ' + esc(top.map(function (p) { return t('nut_' + p[0])[0] + ' ' + Math.round(p[1] * 100) + '%'; }).join(', ')) + '</p>' : '') +
+      '<p class="tiny muted">' + esc(t('dSrc')) + '</p></div></div>';
+  }
+  function dressCard() {
+    return '<section class="card"><div class="lab accent">' + esc(t('dCardTitle')) + '</div><p class="small">' + esc(t('dCardIntro')) + '</p>' +
+      dress().map(function (x) { return '<div class="trow small"><button class="link small" data-a="dressOpen" data-k="' + x.id + '">' + esc(dressName(x)) + '</button><span class="muted">' + esc(x.cu[L() === 'fr' ? 1 : 0]) + ' · ' + x.k + ' kcal</span></div>'; }).join('') +
+      '<p class="tiny muted">' + esc(t('dCardTips')) + '</p></section>';
   }
   function mfRows(f, dkey) {
     return myFoods().map(function (m) {
@@ -527,7 +564,7 @@
         '<button class="round sm" aria-label="− ' + esc(lab[0]) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + k + '" data-v="-1">−</button><span class="cnt">' + c + '</span>' +
         '<button class="round sm solid" aria-label="+ ' + esc(lab[0]) + '" data-a="fcat" data-d="' + dkey + '" data-k="' + k + '" data-v="1">+</button></div>' +
         (k === 'veg' ? '<div class="prow"><div class="grow"></div>' + opt(t('lgTick'), !!f.lg, true, 'fsup2', 'data-d="' + dkey + '" data-k="lg"') + '</div>' : '');
-    }).join('') + mfRows(f, dkey);
+    }).join('') + mfRows(f, dkey) + dressRows(f, dkey);
     var fo = f.fast || 'none';
     h += '<div class="lab">' + esc(t('fastLab')) + '</div><div class="chips">' + [['none', t('fastNone')], ['16:8', '16:8'], ['18:6', '18:6'], ['omad', t('fastOmad')], ['other', t('otherOpt')]].map(function (x) { return opt(x[1], fo === x[0], false, 'ffast', 'data-d="' + dkey + '" data-v="' + x[0] + '"'); }).join('') + '</div>' +
       (fo === 'other' ? '<input type="text" value="' + esc(f.fastOther || '') + '" placeholder="' + esc(t('fastOtherPh')) + '" data-in="ffastother" data-d="' + dkey + '">' : '');
@@ -543,7 +580,7 @@
   // ---------- plan vs actual ----------
   function planOfDay(f) { return f && f.plan && f.plan.c ? f.plan : null; }
   function planAsFood(f) { var p = planOfDay(f); return p ? { c: p.c, bad: p.bad || {}, mv: f.mv, o3: f.o3, lg: f.lg } : null; }
-  function rowName(k) { if (CATROWS.indexOf(k) >= 0) return t('cat_' + k)[0]; var m = myFoods().filter(function (x) { return x.id === k; })[0]; return m ? m.n : null; }
+  function rowName(k) { if (CATROWS.indexOf(k) >= 0) return t('cat_' + k)[0]; var m = myFoods().filter(function (x) { return x.id === k; })[0]; if (m) return m.n; var dx = dressById(k); return dx ? dressName(dx) : null; }
   function planDiffs(f) {
     var p = planOfDay(f); if (!p) return [];
     var keys = {}; Object.keys(p.c || {}).concat(Object.keys(f.c || {})).forEach(function (k) { keys[k] = 1; });
@@ -682,6 +719,7 @@
       var x = m[L()], exTxt = (d.glutenfree && m.gf) ? m.gf[L()] : x[2];
       return '<div class="item"><div class="row"><span class="strong">' + esc(x[0]) + '</span><span class="tag">' + esc(x[1]) + '</span></div><div class="small muted">' + esc(exTxt) + '</div><div class="small">' + esc(x[3]) + '</div></div>';
     }).join('') + '</section>';
+    h += dressCard();
     h += '<section class="card"><div class="lab accent">' + esc(t('protTable')) + '</div><p class="small">' + esc(t('protTableIntro', { t: protTarget() })) + '</p>' +
       W.PROT_TABLE.filter(allowed).map(function (p) { return '<div class="trow"><span>' + esc(p[L()]) + '</span><span class="strong">' + esc(L() === 'fr' ? p.g.replace('.', ',') : p.g) + '</span></div>'; }).join('') +
       '<p class="tiny muted">' + esc(t('protSource')) + '</p></section>';
@@ -1331,6 +1369,7 @@
       if (UI.sheet) html += viewBurstSheet();
       if (UI.log) html += viewLogSheet();
       if (UI.mf) html += viewMfSheet();
+      if (UI.dress) html += viewDressSheet();
     }
     if (UI.rt && UI.sub !== 'session' && UI.sub !== 'block') rtEnd();
     root.innerHTML = html + rtHTML();
@@ -1435,6 +1474,9 @@
     prot: function (d) { var p = UI.fd.prot; p[d.k] = Math.max(0, (p[d.k] || 0) + (+d.d)); rerender(); },
     fbad: function (d) { UI.fd.bad[d.k] = !UI.fd.bad[d.k]; rerender(); },
     fsup: function (d) { UI.fd[d.k] = !UI.fd[d.k]; rerender(); },
+    dressOpen: function (d) { UI.dress = d.k; rerender(); },
+    dressClose: function () { UI.dress = null; rerender(); },
+    dressList: function () { UI.dressOpen = !UI.dressOpen; rerender(); },
     fcat: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.c[d.k] = Math.max(0, (f.c[d.k] || 0) + (+d.v)); save(); rerender(); },
     fbad2: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.bad = f.bad || {}; f.bad[d.k] = !f.bad[d.k]; save(); rerender(); },
     remDay: function (d) { S.setup.sessDays = S.setup.sessDays || {}; if (d.v) S.setup.sessDays[d.i] = d.v; else delete S.setup.sessDays[d.i]; save(); syncSched(); rerender(); },
