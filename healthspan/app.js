@@ -733,12 +733,13 @@
   function viewProgress() {
     var mon = monday(today()), weeks = [];
     for (var i = 7; i >= 0; i--) weeks.push(addDays(mon, -7 * i));
-    var wd = weeks.map(weekData), labels = weeks.map(function (w) { return fmtDate(w); }), cur = wd[wd.length - 1], last7 = weekData(addDays(today(), -6));
+    var wd = weeks.map(weekData), labels = weeks.map(function (w, i) { return i === weeks.length - 1 ? t('wkThis') : fmtDate(w); }), cur = wd[wd.length - 1], last7 = weekData(addDays(today(), -6));
     var h = '<main class="screen"><h1>' + esc(t('progTitle')) + '</h1>';
     h += '<section class="card dark"><div class="lab mint">' + esc(t('weekAuto')) + '</div><p>' + esc(t('weekSummary', { b: last7.b, v: last7.vig, f: last7.food == null ? '–' : Math.round(last7.food), p: last7.prot == null ? '–' : Math.round(last7.prot), m: last7.mv })) + '</p>' + (last7.pd ? '<p>' + esc(t('pvSummary', { o: last7.op, n: last7.pd })) + '</p>' : '') + '</section>';
     var due = nextCheck();
     h += due === 0 ? '<button class="cta" data-a="startBC"><span>' + esc(t('bodyDue')) + '</span><span class="mint">' + esc(t('bodyStart')) + ' →</span></button>'
       : '<div class="cta light muted"><span>' + esc(t('bcNextOn', { date: fmtDate(addDays(today(), due)) })) + '</span><span class="small">' + esc(t('bodyDueIn', { d: due })) + '</span></div>';
+    h += '<p class="tiny muted">' + esc(t('weeksNote')) + '</p>';
     h += '<div class="lab">' + esc(t('effortTitle')) + '</div>';
     var tgt = protTarget();
     [[t('burstsDone'), wd.map(function (w) { return w.any ? w.b : null; }), 21, 15, t('burstsNote'), cur.b + ' / 21'],
