@@ -51,3 +51,22 @@ OUT['bat:recoil'] = figure(P(j, lambda j: wall(j) + towel(j) + ball(j), lambda j
 json.dump(OUT, open('/tmp/batfig/figs.json', 'w'))
 html = '<html><body style="width:420px;background:#fff">' + ''.join(f'<div>{k}</div>' + v for k, v in OUT.items()) + '</body></html>'
 open('/tmp/batfig/p.html', 'w').write(html)
+
+# ---- day 4: lower-body fascia sliding (on the back, one leg at 90/90 in the air, tissue gripped under the toes)
+def tissue(j, k='toe'): return f'<ellipse cx="{j[k][0]:.1f}" cy="{j[k][1]:.1f}" rx="4" ry="3" fill="#fff" stroke="{BACK}" stroke-width="1"/>'
+REST = dict(thigh2=135, shin2=45, foot2=90)
+def air(foot, **k): d = dict(hip=(78, GROUND - 8), thigh=180, shin=90, foot=foot, ua=80, fa=100, hl=('leg',)); d.update(REST); d.update(k); return lie(**d)
+j1, j2 = air(205), air(130)
+OUT['bat:ankleflex'] = figure(P(j1, lambda j: tissue(j)) + cap('grip the tissue, toes back', 75), P(j2, lambda j: tissue(j)) + cap('point, slow, feel the calf slide', 75), 'ankle flexion and extension')
+j = air(180)
+circ = lambda j: tissue(j) + f'<circle cx="{j["ankle"][0] + 2:.1f}" cy="{j["ankle"][1] - 8:.1f}" r="11" fill="none" stroke="{HL}" stroke-width="1.5" stroke-dasharray="3 3"/>'
+OUT['bat:anklecirc'] = figure(P(j, circ) + cap('apple-size circles, 10 each way', 75), label='ankle circles')
+jf = air(215, thigh=215, shin=110)
+je = air(160, thigh=145, shin=125)
+OUT['bat:cycle1'] = figure(P(jf, lambda j: tissue(j)) + cap('ankle, knee, hip bend together', 75), P(je, lambda j: tissue(j)) + cap('all three extend together', 75), 'single-leg cycling')
+ja = lie(hip=(78, GROUND - 8), thigh=215, shin=110, foot=215, thigh2=145, shin2=125, foot2=160, ua=80, fa=100, hl=('leg', 'leg2'))
+jb = lie(hip=(78, GROUND - 8), thigh=145, shin=125, foot=160, thigh2=215, shin2=110, foot2=215, ua=80, fa=100, hl=('leg', 'leg2'))
+OUT['bat:cycle2'] = figure(P(ja, lambda j: tissue(j) + tissue(j, 'toe2')) + cap('one bends as the other extends', 75), P(jb, lambda j: tissue(j) + tissue(j, 'toe2')) + cap('swap, smooth circles', 75), 'alternating cycling')
+json.dump(OUT, open('/tmp/batfig/figs.json', 'w'))
+html = '<html><body style="width:420px;background:#fff">' + ''.join(f'<div>{k}</div>' + v for k, v in OUT.items()) + '</body></html>'
+open('/tmp/batfig/p.html', 'w').write(html)
