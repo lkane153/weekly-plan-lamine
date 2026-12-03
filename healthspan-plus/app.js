@@ -996,14 +996,14 @@
         { id: 'pelvlift', fig: 'bat:pelvlift', sides: 0, en: ['1 · Integrated pelvic lift breathing, 20 reps', 'Fingertips on the lower belly, gently drawing the skin up a little. Eyes closed, mouth soft and relaxed. Exhale slowly and gently, a little longer each time, and feel the pelvic floor lift and the belly flatten slightly. Then relax and let the air come in by itself: only the exhale matters.'], fr: ['1 · Respiration avec remontée du bassin, 20 répétitions', 'Bout des doigts sur le bas du ventre, en remontant légèrement la peau. Yeux fermés, bouche souple et relâchée. Expirez lentement et doucement, un peu plus longtemps à chaque fois, et sentez le plancher pelvien remonter et le ventre s’aplatir légèrement. Puis relâchez et laissez l’air entrer seul : seule l’expiration compte.'] },
         { id: 'recoil', fig: 'bat:recoil', sides: 0, en: ['2 · Diaphragm–pelvic elastic recoil, 20 reps', 'Exhale gently until no air is left. Pinch your nose, keep the mouth closed and try to breathe in against the seal: the belly and pelvic floor draw up. Hold 3 seconds, no longer, then let go and let the air flow in naturally. Keep every exhale as soft as possible.'], fr: ['2 · Rebond élastique diaphragme–bassin, 20 répétitions', 'Expirez doucement jusqu’à ne plus avoir d’air. Pincez le nez, gardez la bouche fermée et essayez d’inspirer contre cette fermeture : le ventre et le plancher pelvien remontent. Tenez 3 secondes, pas plus, puis relâchez et laissez l’air entrer naturellement. Gardez chaque expiration aussi douce que possible.'] }
       ] },
-    { day: 4, id: 'lowerfascia', pm: false, mins: [12, 15], name: { en: 'Lower-Body Fascia Sliding', fr: 'Glissement fascial du bas du corps' },
+    { day: 4, id: 'lowerfascia', pm: false, mins: [12], name: { en: 'Lower-Body Fascia Sliding', fr: 'Glissement fascial du bas du corps' },
       why: { en: 'Tension is organised through long lines across the whole body, so stretching only the tight spot gives short-lived change. Change happens more easily from the boundaries: like pulling two corners of a sheet, precise tension between the toes and the hips lets the whole lower body adjust together, superficial and deep layers at once.', fr: 'Les tensions s’organisent le long de grandes lignes à travers tout le corps : étirer seulement la zone raide ne change les choses que peu de temps. Le changement passe plus facilement par les extrémités : comme en tirant deux coins d’un drap, une tension précise entre les orteils et les hanches permet à tout le bas du corps de s’ajuster ensemble, couches superficielles et profondes à la fois.' },
       cue: { en: 'Set-up for all four: on your back, lower back fully resting on the floor and belly soft. If the lower back lifts, put a folded towel under the hips (not the lower back); if it still arches, rest your calves on a bench or chair with hips and knees at 90°. Raise the working leg to 90° at hip, knee and ankle. Crumple a tissue into a small ball under the second toe and grip it as hard as you can: cramping in the foot is normal at first, so relax a moment and grip again. Don’t focus on the movement itself, focus on what you feel sliding under the skin from the calf up to the thigh, groin and belly. Tired legs: rest the calves on the bench or chair.', fr: 'Position pour les quatre : sur le dos, bas du dos bien posé au sol, ventre souple. Si le bas du dos se décolle, placez une serviette pliée sous les hanches (pas sous le bas du dos) ; s’il se cambre encore, posez les mollets sur un banc ou une chaise, hanches et genoux à 90°. Montez la jambe de travail à 90° à la hanche, au genou et à la cheville. Froissez un mouchoir en petite boule sous le deuxième orteil et serrez-le aussi fort que possible : une crampe au pied est normale au début, relâchez un instant puis serrez à nouveau. Ne vous concentrez pas sur le mouvement mais sur ce qui glisse sous la peau, du mollet jusqu’à la cuisse, l’aine et le ventre. Jambes fatiguées : posez les mollets sur le banc ou la chaise.' },
       pos: [
-        { id: 'ankleflex', fig: 'bat:ankleflex', sides: 1, en: ['1 · Ankle flexion and extension, 1 min per side, 2 sets', 'Grip the tissue, then slowly pull the toes back and point them, keeping the grip. It is a sliding exercise, not an ankle exercise: belly, lower back and hips stay relaxed while you feel the calf and thigh glide.'], fr: ['1 · Flexion et extension de la cheville, 1 min par côté, 2 séries', 'Serrez le mouchoir, puis ramenez lentement les orteils vers vous et pointez-les, sans lâcher la prise. C’est un exercice de glissement, pas de cheville : ventre, bas du dos et hanches restent relâchés pendant que vous sentez le mollet et la cuisse glisser.'] },
-        { id: 'anklecirc', fig: 'bat:anklecirc', sides: 0, en: ['2 · Small ankle circles, 10 each direction, 2 rounds', 'Same position. Draw slow, apple-size circles with the foot, reaching into every direction: up, down, in and out. Aim for a full round circle, not a triangle. 10 outward, 10 inward, then repeat. Feel the movement inside the calf, up to the hip, groin and belly.'], fr: ['2 · Petits cercles de cheville, 10 dans chaque sens, 2 tours', 'Même position. Dessinez lentement avec le pied des cercles de la taille d’une pomme, en allant dans toutes les directions : haut, bas, dedans, dehors. Visez un vrai cercle, pas un triangle. 10 vers l’extérieur, 10 vers l’intérieur, puis recommencez. Sentez le mouvement dans le mollet, jusqu’à la hanche, l’aine et le ventre.'] },
-        { id: 'cycle1', fig: 'bat:cycle1', sides: 0, en: ['3 · Single-leg cycling, 1 min, 2 sets', 'Bend ankle, knee and hip at the same time, then extend all three at the same time, smooth and gentle. Common mistake: the ankle stays bent when the leg extends. Once the timing is there, turn it into small cycling circles and slowly make them bigger without tensing the belly. Optional: loop a resistance band around the back of the thigh and hold it with your hands to take some of the leg’s weight.'], fr: ['3 · Pédalage d’une jambe, 1 min, 2 séries', 'Pliez cheville, genou et hanche en même temps, puis tendez les trois en même temps, en douceur. Erreur fréquente : la cheville reste pliée quand la jambe se tend. Une fois la coordination trouvée, faites-en de petits cercles de pédalage et agrandissez-les peu à peu sans contracter le ventre. Option : passez un élastique derrière la cuisse et tenez-le avec les mains pour alléger le poids de la jambe.'] },
-        { id: 'cycle2', fig: 'bat:cycle2', sides: 0, en: ['4 · Alternating cycling, 1 min, 2 sets', 'Put a second tissue ball under the other foot and grip both. Cycle both legs, one bending while the other extends. The bigger the circle, the harder it gets. Lower back and belly stay relaxed. Optional: the band behind the thighs, as in 3.'], fr: ['4 · Pédalage alterné, 1 min, 2 séries', 'Placez une deuxième boule de mouchoir sous l’autre pied et serrez les deux. Pédalez des deux jambes, l’une se plie pendant que l’autre se tend. Plus le cercle est grand, plus c’est difficile. Bas du dos et ventre restent relâchés. Option : l’élastique derrière les cuisses, comme en 3.'] }
+        { id: 'ankleflex', fig: 'bat:ankleflex', sides: 1, seg: [['Left leg, set 1', 'Jambe gauche, série 1', 60], ['Switch: right leg, set 1', 'Changez : jambe droite, série 1', 60], ['Left leg, set 2', 'Jambe gauche, série 2', 60], ['Switch: right leg, set 2', 'Changez : jambe droite, série 2', 60]], en: ['1 · Ankle flexion and extension, 1 min per side, 2 sets', 'Grip the tissue, then slowly pull the toes back and point them, keeping the grip. It is a sliding exercise, not an ankle exercise: belly, lower back and hips stay relaxed while you feel the calf and thigh glide.'], fr: ['1 · Flexion et extension de la cheville, 1 min par côté, 2 séries', 'Serrez le mouchoir, puis ramenez lentement les orteils vers vous et pointez-les, sans lâcher la prise. C’est un exercice de glissement, pas de cheville : ventre, bas du dos et hanches restent relâchés pendant que vous sentez le mollet et la cuisse glisser.'] },
+        { id: 'anklecirc', fig: 'bat:anklecirc', sides: 0, seg: [['Round 1, outward, 10 circles', 'Tour 1, vers l’extérieur, 10 cercles', 30], ['Now inward, 10 circles', 'Maintenant vers l’intérieur, 10 cercles', 30], ['Round 2, outward, 10 circles', 'Tour 2, vers l’extérieur, 10 cercles', 30], ['Now inward, 10 circles', 'Maintenant vers l’intérieur, 10 cercles', 30]], en: ['2 · Small ankle circles, 10 each direction, 2 rounds', 'Same position. Draw slow, apple-size circles with the foot, reaching into every direction: up, down, in and out. Aim for a full round circle, not a triangle. 10 outward, 10 inward, then repeat. Feel the movement inside the calf, up to the hip, groin and belly.'], fr: ['2 · Petits cercles de cheville, 10 dans chaque sens, 2 tours', 'Même position. Dessinez lentement avec le pied des cercles de la taille d’une pomme, en allant dans toutes les directions : haut, bas, dedans, dehors. Visez un vrai cercle, pas un triangle. 10 vers l’extérieur, 10 vers l’intérieur, puis recommencez. Sentez le mouvement dans le mollet, jusqu’à la hanche, l’aine et le ventre.'] },
+        { id: 'cycle1', fig: 'bat:cycle1', sides: 0, seg: [['Left leg, set 1', 'Jambe gauche, série 1', 60], ['Switch: right leg, set 1', 'Changez : jambe droite, série 1', 60], ['Left leg, set 2', 'Jambe gauche, série 2', 60], ['Switch: right leg, set 2', 'Changez : jambe droite, série 2', 60]], en: ['3 · Single-leg cycling, 1 min, 2 sets', 'Bend ankle, knee and hip at the same time, then extend all three at the same time, smooth and gentle. Common mistake: the ankle stays bent when the leg extends. Once the timing is there, turn it into small cycling circles and slowly make them bigger without tensing the belly. Optional: loop a resistance band around the back of the thigh and hold it with your hands to take some of the leg’s weight.'], fr: ['3 · Pédalage d’une jambe, 1 min, 2 séries', 'Pliez cheville, genou et hanche en même temps, puis tendez les trois en même temps, en douceur. Erreur fréquente : la cheville reste pliée quand la jambe se tend. Une fois la coordination trouvée, faites-en de petits cercles de pédalage et agrandissez-les peu à peu sans contracter le ventre. Option : passez un élastique derrière la cuisse et tenez-le avec les mains pour alléger le poids de la jambe.'] },
+        { id: 'cycle2', fig: 'bat:cycle2', sides: 0, seg: [['Set 1', 'Série 1', 60], ['Set 2', 'Série 2', 60]], en: ['4 · Alternating cycling, 1 min, 2 sets', 'Put a second tissue ball under the other foot and grip both. Cycle both legs, one bending while the other extends. The bigger the circle, the harder it gets. Lower back and belly stay relaxed. Optional: the band behind the thighs, as in 3.'], fr: ['4 · Pédalage alterné, 1 min, 2 séries', 'Placez une deuxième boule de mouchoir sous l’autre pied et serrez les deux. Pédalez des deux jambes, l’une se plie pendant que l’autre se tend. Plus le cercle est grand, plus c’est difficile. Bas du dos et ventre restent relâchés. Option : l’élastique derrière les cuisses, comme en 3.'] }
       ] }
   ];
   function batDay(d) { return Math.max(1, daysBetween(BAT_START, d || today()) + 1); }
@@ -1025,15 +1025,16 @@
   }
   function viewBat() {
     var td = today(), b = batLog(td), dr = batCur(), bt = UI.bt || { slot: 'am', mins: 10 };
-    if ((dr.mins || [5, 10]).indexOf(bt.mins) < 0) bt.mins = (dr.mins || [5, 10])[1];
-    var per = Math.round(bt.mins * 60 / dr.pos.length), run = UI.bt && UI.bt.left != null;
+    var mo = dr.mins || [5, 10]; if (mo.indexOf(bt.mins) < 0) bt.mins = mo[mo.length - 1];
+    var run = UI.bt && UI.bt.left != null, fixed = dr.pos.every(function (p) { return p.seg; });
     var h = '<main class="screen">' + (bt.slot === 'lib' ? backLink('batlib', t('batLibTitle')) : backLink('today', t('tabToday'))) + '<div class="sesshead"><div class="small">' + esc(bt.slot === 'lib' ? t('batLibDay', { n: dr.day }) : t('batDayLab', { n: batDay(td) }) + ' · ' + (bt.slot === 'pm' ? t('batPm') : t('batAm'))) + '</div><h1>' + esc(dr.name[L()]) + '</h1><p class="small">' + esc(dr.why[L()]) + '</p></div>';
     h += (dr.id === 'bodybreath' ? batFig() : '') + '<div class="note small">' + esc(dr.cue[L()]) + '</div>';
-    if (!run) h += '<div class="opts">' + (dr.mins || [5, 10]).map(function (m) { return opt(m + ' min', bt.mins === m, false, 'batMins', 'data-v="' + m + '"'); }).join('') + '</div>';
-    else h += '<div class="tclock" id="batclock">' + Math.floor(bt.left / 60) + ':' + pad(bt.left % 60) + '</div>';
+    if (!run) h += fixed ? '<p class="small strong">' + esc(t('batFixed', { m: Math.round(batTotal(dr, bt.mins) / 60) })) + '</p>' : '<div class="opts">' + (dr.mins || [5, 10]).map(function (m) { return opt(m + ' min', bt.mins === m, false, 'batMins', 'data-v="' + m + '"'); }).join('') + '</div>';
+    else h += '<div class="tclock" id="batclock">' + Math.floor(bt.left / 60) + ':' + pad(bt.left % 60) + '</div><div class="tnext" id="batseg">' + batSegLine(dr, bt.tl || batTL(dr, bt.mins), bt) + '</div>';
+    h += '<button class="opt wide' + (S.voiceOff ? '' : ' on') + '" aria-pressed="' + !S.voiceOff + '" data-a="voiceTog">' + esc(t(S.voiceOff ? 'voiceOff' : 'voiceOn')) + '</button>';
     dr.pos.forEach(function (p, i) {
       var on = run && bt.pos === i, sd = b.sides[p.id];
-      h += '<section class="card ex' + (on ? ' bathere' : '') + '"><div class="row"><span class="strong">' + esc(p[L()][0]) + '</span><span class="small muted nowrap">' + Math.floor(per / 60) + ':' + pad(per % 60) + '</span></div>' + (p.fig ? figOf(p.fig) : '') + '<p class="small">' + esc(p[L()][1]) + '</p>' +
+      h += '<section class="card ex' + (on ? ' bathere' : '') + '"><div class="row"><span class="strong">' + esc(p[L()][0]) + '</span><span class="small muted nowrap">' + Math.floor(batPosSec(dr, bt.mins, i) / 60) + ':' + pad(batPosSec(dr, bt.mins, i) % 60) + '</span></div>' + (p.fig ? figOf(p.fig) : '') + '<p class="small">' + esc(p[L()][1]) + '</p>' +
         (p.sides ? '<div class="small muted">' + esc(t(dr.id === 'bodybreath' ? 'batWhich' : (p.id === 'supine' ? 'batWhich' : (dr.id === 'lowerfascia' ? 'batWhichSlide' : 'batWhichRot')))) + '</div><div class="opts">' + [['L', t('batLeft')], ['E', t('batEven')], ['R', t('batRight')]].map(function (x) { return opt(x[1], sd === x[0], false, 'batSide', 'data-k="' + p.id + '" data-v="' + x[0] + '"'); }).join('') + '</div>' : '') + '</section>';
     });
     h += run ? '<button class="primary" data-a="batToggle">' + esc(bt.running ? t('pause') : t('resume')) + '</button><button class="secondary" data-a="batFinish">' + esc(t('batFinish')) + '</button>'
@@ -1091,13 +1092,45 @@
     return h + '<p class="tiny muted">' + esc(t('batSessionsN', { n: n, d: days.length })) + '</p></section>';
   }
   var batTicker = null;
+  // ---------- BAT timeline: each movement split into its sides, sets or rounds, with spoken cues ----------
+  function batTL(dr, mins) {
+    var per = Math.round(mins * 60 / dr.pos.length), tl = [];
+    dr.pos.forEach(function (p, i) { if (p.seg) p.seg.forEach(function (x, k) { tl.push({ pos: i, k: k, sec: x[2], lab: [x[0], x[1]] }); }); else tl.push({ pos: i, k: 0, sec: per, lab: null }); });
+    return tl;
+  }
+  function batPosSec(dr, mins, i) { return batTL(dr, mins).filter(function (x) { return x.pos === i; }).reduce(function (a, x) { return a + x.sec; }, 0); }
+  function batTotal(dr, mins) { return batTL(dr, mins).reduce(function (a, x) { return a + x.sec; }, 0); }
+  function batShort(p) { return p[L()][0].replace(/^\d+\s*·\s*/, '').split(',')[0]; }
+  function batDur(sec) { return sec % 60 ? t('batSec', { n: sec }) : t('sayMin', { m: sec / 60 }).replace(/^1 minutes$/, t('batOneMin')); }
+  function batSegSay(dr, tl, i) {
+    var x = tl[i], p = dr.pos[x.pos], lab = x.lab ? x.lab[L() === 'fr' ? 1 : 0] : '';
+    return (x.k === 0 ? t('batSayMove', { n: x.pos + 1, x: batShort(p) }) + ' ' : '') + (lab ? lab + ', ' : '') + batDur(x.sec) + '.';
+  }
+  function batSegIdx(tl, el) { var a = 0; for (var i = 0; i < tl.length; i++) { a += tl[i].sec; if (el < a) return i; } return tl.length - 1; }
+  function batSegLeft(tl, el) { var a = 0; for (var i = 0; i < tl.length; i++) { a += tl[i].sec; if (el < a) return a - el; } return 0; }
   function batTick() {
     var bt = UI.bt; if (!bt || !bt.running) return;
-    bt.left--; var dr = batCur(), per = Math.round(bt.mins * 60 / dr.pos.length), pos = Math.min(dr.pos.length - 1, Math.floor((bt.mins * 60 - bt.left) / per));
-    if (bt.left <= 0) { clearInterval(batTicker); batTicker = null; beep(3); keepAwake(false); A.batFinish(); return; }
-    if (pos !== bt.pos) { bt.pos = pos; beep(2); rerender(); return; }
-    var el = document.getElementById('batclock'); if (el) el.textContent = Math.floor(bt.left / 60) + ':' + pad(bt.left % 60);
+    var dr = batCur(), tl = bt.tl || (bt.tl = batTL(dr, bt.mins)), now = Date.now(), dt = bt.ts ? Math.max(1, Math.round((now - bt.ts) / 1000)) : 1; bt.ts = now;
+    for (var s0 = 0; s0 < dt && bt.running; s0++) {
+      bt.left--;
+      if (bt.left <= 0) { clearInterval(batTicker); batTicker = null; beep(3); say(t('batSayDone')); keepAwake(false); A.batFinish(); return; }
+      var el = bt.total - bt.left, si = batSegIdx(tl, el), sl = batSegLeft(tl, el), nx = tl[si + 1];
+      if (sl === 10 && nx && nx.k === 0) { say(t('batSaySoon', { x: batShort(dr.pos[nx.pos]) })); try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) {} }
+      if (si !== bt.seg) {
+        bt.seg = si; var x = tl[si], newPos = x.pos !== bt.pos; bt.pos = x.pos;
+        beep(newPos ? 2 : 1); try { if (navigator.vibrate) navigator.vibrate(newPos ? [500, 200, 500] : [300]); } catch (e) {}
+        say(batSegSay(dr, tl, si)); if (newPos) { rerender(); return; }
+      }
+    }
+    var c = document.getElementById('batclock'); if (c) c.textContent = Math.floor(bt.left / 60) + ':' + pad(bt.left % 60);
+    var g = document.getElementById('batseg'); if (g) g.innerHTML = batSegLine(dr, tl, bt);
   }
+  function batSegLine(dr, tl, bt) {
+    var el = bt.total - bt.left, x = tl[batSegIdx(tl, el)], sl = batSegLeft(tl, el), nx = tl[batSegIdx(tl, el) + 1];
+    return '<div class="strong">' + esc(x.lab ? x.lab[L() === 'fr' ? 1 : 0] : batShort(dr.pos[x.pos])) + ' · ' + Math.floor(sl / 60) + ':' + pad(sl % 60) + '</div>' +
+      (nx ? '<div class="small muted">' + esc(t('nextUp', { x: nx.k === 0 ? batShort(dr.pos[nx.pos]) : nx.lab[L() === 'fr' ? 1 : 0] })) + '</div>' : '');
+  }
+
   function planTodayCard() {
     var td = today(), wo = planDay(td), lg = (S.plan || {})[td] || {}, BAT = W.WP.BAT_BLOCK;
     var h = '<div class="row"><h2>' + esc(t('myPlanToday')) + '</h2><span class="muted small">' + esc(wo.label) + '</span></div>';
@@ -1553,8 +1586,8 @@
     batOpen: function (d) { UI.bt = { slot: d.k, mins: S.batMins || 10 }; go('bat'); },
     batMark: function (d) { var b = batLog(today()); b[d.k] = true; if (d.k === 'am') plog(today()).bat = true; save(); rerender(); },
     batMins: function (d) { UI.bt.mins = +d.v; S.batMins = +d.v; save(); rerender(); },
-    batGo: function () { var bt = UI.bt; bt.left = bt.mins * 60; bt.pos = 0; bt.running = true; beep(1); keepAwake(true); if (batTicker) clearInterval(batTicker); batTicker = setInterval(batTick, 1000); rerender(); },
-    batToggle: function () { var bt = UI.bt; bt.running = !bt.running; if (bt.running && !batTicker) batTicker = setInterval(batTick, 1000); rerender(); },
+    batGo: function () { var bt = UI.bt, dr = batCur(); bt.tl = batTL(dr, bt.mins); bt.total = batTotal(dr, bt.mins); bt.left = bt.total; bt.pos = 0; bt.seg = 0; bt.ts = Date.now(); bt.running = true; beep(1); keepAwake(true); say(batSegSay(dr, bt.tl, 0)); if (batTicker) clearInterval(batTicker); batTicker = setInterval(batTick, 1000); rerender(); },
+    batToggle: function () { var bt = UI.bt; bt.running = !bt.running; if (bt.running) { bt.ts = Date.now(); keepAwake(true); say(t('sayResume')); if (!batTicker) batTicker = setInterval(batTick, 1000); } else { keepAwake(false); try { speechSynthesis.cancel(); } catch (e) {} } rerender(); },
     batPmSet: function (d) { var b = batLog(today()); if (d.v === '1') { b.pmOn = true; delete b.pmOff; } else { b.pmOff = true; delete b.pmOn; } save(); try { syncSched(); } catch (e) {} rerender(); },
     batLibOpen: function (d) { var dr = batById(d.id); UI.bt = { slot: 'lib', drill: d.id, mins: (dr.mins || [5, 10])[0] }; go('bat'); },
     batFinish: function () {
