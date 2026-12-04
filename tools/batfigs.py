@@ -67,6 +67,12 @@ OUT['bat:cycle1'] = figure(P(jf, lambda j: tissue(j)) + cap('ankle, knee, hip be
 ja = lie(hip=(78, GROUND - 8), thigh=215, shin=110, foot=215, thigh2=145, shin2=125, foot2=160, ua=80, fa=100, hl=('leg', 'leg2'))
 jb = lie(hip=(78, GROUND - 8), thigh=145, shin=125, foot=160, thigh2=215, shin2=110, foot2=215, ua=80, fa=100, hl=('leg', 'leg2'))
 OUT['bat:cycle2'] = figure(P(ja, lambda j: tissue(j) + tissue(j, 'toe2')) + cap('one bends as the other extends', 75), P(jb, lambda j: tissue(j) + tissue(j, 'toe2')) + cap('swap, smooth circles', 75), 'alternating cycling')
+# ---- day 5: lower-body unwind lift (on the back close to the wall, feet together flat on the wall, knees together)
+def tripod(j): return ''.join(f'<circle cx="{j["ankle"][0] + 3:.1f}" cy="{y:.1f}" r="2.2" fill="{HL}"/>' for y in (j['ankle'][1], (j['ankle'][1] + j['toe'][1]) / 2, j['toe'][1]))
+def groin(j): return mark((j['hip'][0] + 4, j['hip'][1] - 8), 6)
+j1 = lie(hip=(64, GROUND - 10), thigh=135, shin=182, foot=180, ua=80, fa=100, hl=('leg',))
+j2 = lie(hip=(64, GROUND - 10), thigh=158, shin=182, foot=180, ua=80, fa=100, hl=('leg',))
+OUT['bat:unwind'] = figure(P(j1, lambda j: wall(j) + towel(j) + tripod(j), groin) + cap('both tripods even, groin soft', 75), P(j2, lambda j: wall(j) + towel(j) + tripod(j), groin) + cap('when easy, slide a little higher', 75), 'lower-body unwind lift')
 json.dump(OUT, open('/tmp/batfig/figs.json', 'w'))
 html = '<html><body style="width:420px;background:#fff">' + ''.join(f'<div>{k}</div>' + v for k, v in OUT.items()) + '</body></html>'
 open('/tmp/batfig/p.html', 'w').write(html)
