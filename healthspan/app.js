@@ -868,8 +868,8 @@
     var tm = UI.timer && UI.timer.kind === 'int' ? UI.timer : { kind: 'int', idx: 0, left: PHASES[0][1], running: false };
     var p = PHASES[tm.idx] || PHASES[PHASES.length - 1];
     var label = { warm: t('warm'), hard: t('hard'), easy: t('easy'), cool: t('cool') }[p[0]];
-    return '<main class="screen timer ' + p[0] + '">' + backLink(UI.timerBack || 'heart', t('back')) + '<h1>' + esc(t('timerTitle')) + '</h1>' +
-      '<div class="tphase">' + esc(label) + '</div>' + (p[2] ? '<div class="tround">' + esc(t('round', { r: p[2] })) + '</div>' : '') +
+    return '<main class="screen timer ' + p[0] + '">' + backLink(UI.timerBack || 'heart', t('back')) + '<h1>' + esc(t('timerTitle')) + '</h1>' + '<p class="small muted">' + esc(t('intWhat')) + '</p>' +
+      '<div class="tphase">' + esc(label) + '</div>' + '<p class="tdo">' + esc(t('do_' + p[0])) + '</p>' + (p[2] ? '<div class="tround">' + esc(t('round', { r: p[2] })) + '</div>' : '') +
       '<div class="tclock">' + Math.floor(tm.left / 60) + ':' + pad(tm.left % 60) + '</div>' +
       (function () { var PH = intPH(), nx = PH[tm.idx + 1], tot = tm.left; for (var q = tm.idx + 1; q < PH.length; q++) tot += PH[q][1]; var lb = { warm: t('warm'), hard: t('hard'), easy: t('easy'), cool: t('cool'), fast: t('fastLbl'), slow: t('slowLbl') }; return '<div class="tnext">' + (nx ? esc(t('nextUp', { x: lb[nx[0]] })) + ' · ' : '') + esc(t('totalLeft', { v: Math.floor(tot / 60) + ':' + pad(tot % 60) })) + '</div>'; })() +
       '<button class="primary" data-a="intToggle">' + esc(tm.running ? t('pause') : (tm.idx || tm.left !== PHASES[0][1] ? t('resume') : t('start'))) + '</button>' +
@@ -1033,7 +1033,7 @@
   }
   function phaseSay(p) {
     var k = p[0], hard = k === 'fast' || k === 'hard';
-    return (hard && p[2] ? t('sayRound', { r: p[2], n: intRounds() }) + ' ' : '') + t('say_' + k) + ', ' + t('sayMin', { m: Math.round(p[1] / 60) });
+    return (hard && p[2] ? t('sayRound', { r: p[2], n: intRounds() }) + ' ' : '') + t('say_' + k) + ', ' + t('sayMin', { m: Math.round(p[1] / 60) }) + '. ' + t('do_' + k);
   }
   var VIB = { fast: [500, 200, 500, 200, 500], hard: [500, 200, 500, 200, 500], slow: [900], easy: [900], warm: [900], cool: [200, 100, 200, 100, 200, 100, 200] };
   function cuePhase(p) {
