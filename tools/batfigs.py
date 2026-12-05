@@ -78,6 +78,19 @@ def toeball(j): return f'<circle cx="{j["toe"][0] + 1:.1f}" cy="{(j["ankle"][1] 
 def rot(j): kx, ky = j['knee']; return f'<path d="M{kx - 9:.1f},{ky + 3:.1f} A 9 4 0 0 0 {kx + 9:.1f},{ky + 3:.1f}" fill="none" stroke="{HL}" stroke-width="1.5"/><path d="M{kx + 9:.1f},{ky + 3:.1f} l-4,-1 m4,1 l-1,-4" stroke="{HL}" stroke-width="1.5" fill="none"/>'
 j = lie(hip=(70, GROUND - 10), thigh=180, shin=90, foot=180, ua=80, fa=100, hl=('leg',))
 OUT['bat:pelvaxis'] = figure(P(j, lambda j: wall(j) + toeball(j) + rot(j), lambda j: mark((j['hip'][0], j['hip'][1] - 4), 7)) + cap('one leg: roll in and out from the hip', 75), P(j, lambda j: wall(j) + toeball(j) + rot(j), lambda j: mark((j['hip'][0], j['hip'][1] - 4), 7)) + cap('then both legs together', 75), 'pelvic axis isolation')
+# ---- extra (not BAT): ankle and arch strength, 3 banded drills
+def band(a, b): return line(a, b, '#8A6D5B', 3)
+def bigtoe(j, k='toe'): return f'<circle cx="{j[k][0]:.1f}" cy="{j[k][1] - 1:.1f}" r="2.6" fill="{HL}"/>'
+def sit(**k): d = dict(hip=(62, GROUND - 34), torso=0, thigh=90, shin=0, ua=10, fa=60, thigh2=82, shin2=8, ground=False); d.update(k); return pose(**d)
+ja = sit(foot2=115, hl=('leg2',)); jb = sit(foot2=50, hl=('leg2',))
+from figs import bench, pose, stand
+seat = lambda j: bench(40, GROUND - 34, 36)
+OUT['ext:tibpost'] = figure(P(ja, lambda j: seat(j) + band(j['toe2'], (j['toe'][0] + 4, GROUND))) + cap('band under the forefoot', 75), P(jb, lambda j: seat(j) + band(j['toe2'], (j['toe'][0] + 4, GROUND)), lambda j: bigtoe(j, 'toe2')) + cap('raise up and in, slow down', 75), 'banded posterior tibialis raise')
+j1 = stand(thigh=0, shin=0, foot=90, ua=10, fa=10, hl=('leg',)); j2 = stand(thigh=0, shin=0, foot=35, ua=10, fa=10, hl=('leg',))
+heelband = lambda j: f'<rect x="{j["ankle"][0] - 5:.1f}" y="{j["ankle"][1] - 3:.1f}" width="9" height="5" rx="1" fill="#C9A58F"/>'
+OUT['ext:calfiso'] = figure(P(j1, heelband) + cap('mini band round the heels', 75), P(j2, heelband, bigtoe) + cap('up, big toe down, hold', 75), 'calf isometric with big toe pressure')
+k1 = stand(torso=12, thigh=30, shin=-25, foot=90, ua=20, fa=20, hl=('leg',)); k2 = stand(torso=12, thigh=30, shin=-15, foot=35, ua=20, fa=20, hl=('leg',))
+OUT['ext:bkcalf'] = figure(P(k1, heelband) + cap('knees bent, knee over toe at the bottom', 75), P(k2, heelband, bigtoe) + cap('drive up against the band, squeeze', 75), 'bent-knee calf raise, resisted')
 json.dump(OUT, open('/tmp/batfig/figs.json', 'w'))
 html = '<html><body style="width:420px;background:#fff">' + ''.join(f'<div>{k}</div>' + v for k, v in OUT.items()) + '</body></html>'
 open('/tmp/batfig/p.html', 'w').write(html)
