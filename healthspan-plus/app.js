@@ -516,7 +516,7 @@
   var SUPS = ['vd', 'o3', 'mv', 'mgS', 'chol'], SUPL = { vd: 'supVd', o3: 'o3', mv: 'mv', mgS: 'supMg', chol: 'supChol' };
   var NUTS = ['vd', 'b12', 'fol', 'ca', 'mg', 'kk', 'fe', 'zn', 'vc', 'va', 'vk', 'o3', 'chol'];
   var NUT_U = { vd: 'µg', b12: 'µg', fol: 'µg', ca: 'mg', mg: 'mg', kk: 'mg', fe: 'mg', zn: 'mg', vc: 'mg', va: 'µg', vk: 'µg', o3: 'mg', chol: 'mg' };
-  function suppDose() { var d = S.supp || {}; return { vd: +d.vd || 2000, o3: +d.o3 || 500, mg: +d.mg || 200, chol: +d.chol || 250, mvD: d.mvD == null || d.mvD === '' ? 600 : +d.mvD, mvZn: d.mvZn == null || d.mvZn === '' ? 11 : +d.mvZn, mvMg: d.mvMg == null || d.mvMg === '' ? 50 : +d.mvMg }; }
+  function suppDose() { var d = S.supp || {}; return { vd: +d.vd || 2000, o3: +d.o3 || 500, mg: +d.mg || 300, chol: +d.chol || 250, mvD: d.mvD == null || d.mvD === '' ? 600 : +d.mvD, mvZn: d.mvZn == null || d.mvZn === '' ? 11 : +d.mvZn, mvMg: d.mvMg == null || d.mvMg === '' ? 50 : +d.mvMg }; }
   // US National Academies DRIs (RDA or AI) and tolerable upper limits; omega-3 = 250 mg EPA+DHA
   function dri() {
     var x = su(), m = x.sex !== 'f', age = +x.age || 40, old = age >= 51, vold = age >= 71;
@@ -558,10 +558,15 @@
     if (met.length) h += (UI.nutAll ? met.map(function (k) { return bar(k, 'ok'); }).join('') : '<button class="link small" data-a="nutAll">' + esc(t('nutMet', { n: met.length, l: met.slice(0, 4).map(name).join(', ') })) + '</button>');
     return h + '<p class="tiny muted">' + esc(t('nutNote')) + '</p></div>';
   }
+  var SUPH = ['vd', 'o3', 'mv', 'mgS', 'chol'];
+  function suppHow(k) { var h = (S.supph || {})[k]; return h ? h : t('sh_' + k); }
+  function suppRoutine() {
+    return '<div class="suprt"><div class="tiny strong">' + esc(t('shTitle')) + '</div>' + SUPH.map(function (k) { return '<div class="tiny"><span class="strong">' + esc(t(SUPL[k])) + ':</span> ' + esc(suppHow(k)) + '</div>'; }).join('') + '</div>';
+  }
   function suppSettings() {
     var d = suppDose(), f = function (k, lab, v) { return '<label class="small">' + esc(t(lab)) + '<input type="number" inputmode="numeric" min="0" step="1" value="' + v + '" data-in="supp" data-k="' + k + '"></label>'; };
     return '<section class="card"><h2>' + esc(t('suppDoseTitle')) + '</h2><p class="small muted">' + esc(t('suppDoseIntro')) + '</p><div class="grid2">' +
-      f('vd', 'sdVd', d.vd) + f('o3', 'sdO3', d.o3) + f('mg', 'sdMg', d.mg) + f('chol', 'sdChol', d.chol) + f('mvD', 'sdMvD', d.mvD) + f('mvZn', 'sdMvZn', d.mvZn) + f('mvMg', 'sdMvMg', d.mvMg) + '</div></section>';
+      f('vd', 'sdVd', d.vd) + f('o3', 'sdO3', d.o3) + f('mg', 'sdMg', d.mg) + f('chol', 'sdChol', d.chol) + f('mvD', 'sdMvD', d.mvD) + f('mvZn', 'sdMvZn', d.mvZn) + f('mvMg', 'sdMvMg', d.mvMg) + '</div><h2>' + esc(t('shTitle')) + '</h2><p class="small muted">' + esc(t('shIntro')) + '</p>' + SUPH.map(function (k) { return '<label class="small">' + esc(t(SUPL[k])) + '<input type="text" value="' + esc(suppHow(k)) + '" data-in="supph" data-k="' + k + '"></label>'; }).join('') + '</section>';
   }
   function catEditor(f, dkey) {
     var a = catAims(), noMeat = diet().vegetarian || diet().vegan, noFish = noMeat || diet().fishallergy;
@@ -587,7 +592,7 @@
         var on = !!(f.bad || {})[k]; return '<button class="opt' + (on ? ' bad' : '') + '" aria-pressed="' + on + '" data-a="fbad2" data-d="' + dkey + '" data-k="' + k + '">' + esc(t(k === 'sug' ? 'bad_sugar' : 'bad_' + k)) + '</button>';
       }).join('') + '</div>';
     h += '<div class="row lab"><span>' + esc(t('supps')) + '</span><span class="accent nt">' + esc(t('aim', { v: t('aimDaily') })) + '</span></div><div class="grid2">' +
-      SUPS.map(function (k) { return opt(t(SUPL[k]), !!f[k], true, 'fsup2', 'data-d="' + dkey + '" data-k="' + k + '"'); }).join('') + '</div>' + '<p class="tiny muted">' + esc(t('supMgHint')) + '</p>';
+      SUPS.map(function (k) { return opt(t(SUPL[k]), !!f[k], true, 'fsup2', 'data-d="' + dkey + '" data-k="' + k + '"'); }).join('') + '</div>' + '<p class="tiny muted">' + esc(t('supMgHint')) + '</p>' + suppRoutine();
     return h;
   }
   function foodOf(d) { var dd = day(d); if (!dd.food || (!dd.food.c && !isSaved(dd.food))) { dd.food = blankFood(); var lf = S.lastFast || (S.answers && S.answers.fast); if (lf) { dd.food.fast = lf; if (lf === 'other') dd.food.fastOther = S.lastFastOther || (S.answers && S.answers.fastOther) || ''; } } return dd.food; }
@@ -1754,6 +1759,7 @@
     if (k === 'rem') { if (el.value) { S.setup[el.dataset.k] = el.value; save(); syncSched(); } return; }
     if (k === 'remday') { if (el.value) { S.setup.sessDays = S.setup.sessDays || {}; S.setup.sessDays[el.dataset.i] = el.value; save(); syncSched(); } return; }
     if (k === 'wl') { UI.wl = UI.wl || {}; UI.wl[el.dataset.k] = el.value; UI.wlErr = false; return; }
+    if (k === 'supph') { if (!S.supph) S.supph = {}; S.supph[el.dataset.k] = el.value.trim(); save(); return; }
     if (k === 'supp') { if (!S.supp) S.supp = {}; S.supp[el.dataset.k] = el.value === '' ? '' : Math.max(0, +el.value); save(); return; }
     if (k === 'num') { var o = { rep: UI.sheet, bcStep: UI.bc, logStep: UI.log, walkStep: UI.walk }[el.dataset.ctx]; if (o) o[el.dataset.k] = el.value === '' ? null : Math.max(0, +el.value); if (e.type === 'change') setTimeout(rerender, 0); return; }
     if (k === 'setcell') { var l2 = plog(today()); l2.ex = l2.ex || {}; var e2 = l2.ex[el.dataset.ex] = l2.ex[el.dataset.ex] || {}; e2.sets = e2.sets || {}; if (el.dataset.u) e2.u = el.dataset.u; var c2 = e2.sets[el.dataset.k] = e2.sets[el.dataset.k] || {}; c2[el.dataset.f] = el.value === '' ? null : +el.value; save(); return; }
