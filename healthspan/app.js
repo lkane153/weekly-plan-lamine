@@ -272,6 +272,7 @@
     h += installCard();
     h += pushCard();
     if (!su().height || !su().sex) h += '<section class="card"><p class="small">' + esc(t('completeProfile')) + '</p><button class="secondary" data-a="go" data-to="editSetup">' + esc(t('completeBtn')) + '</button></section>';
+    h += weighInCard();
     h += focusCard();
     if (nextCheck() === 0) h += '<section class="card dark"><div class="strong">' + esc(t('bcPromptTitle')) + '</div><p class="small soft">' + esc(S.checks.length ? t('bcPromptBody') : t('bcPromptFirst')) + '</p><button class="primary light" data-a="startBC">' + esc(t('bodyStart')) + '</button></section>';
     h += '<div class="row"><h2>' + esc(t('burstsToday')) + '</h2><span class="muted small nowrap">' + esc(t('ofBursts', { n: doneN })) + '</span></div><p class="muted small">' + esc(t('todayVigorous')) + '</p>';
@@ -322,16 +323,29 @@
   function protTarget() { var T = targets(); return T ? T.p : Math.round(nums().basis * 1.2); }
   // after each body check: compare weight now with about 4 weeks ago and nudge the energy target by 100 kcal
   function trendAdjust() {
-    var L2 = wlog().filter(function (x) { return x.weight; }); if (L2.length < 2) return;
-    var now = L2[L2.length - 1], old = null;
-    for (var i = L2.length - 2; i >= 0; i--) if (daysBetween(L2[i].date, now.date) >= 21) { old = L2[i]; break; }
-    if (!old) return;
-    var perWk = (now.weight - old.weight) / (daysBetween(old.date, now.date) / 7), g = goalOf(), a = S.kcalAdj || 0;
-    if (g === 'lose') { if (perWk > -0.25) a -= 100; else if (perWk < -1) a += 100; }
-    else if (g === 'gain') { if (perWk < 0.1) a += 100; else if (perWk > 0.5) a -= 100; }
-    else { if (perWk > 0.25) a -= 100; else if (perWk < -0.25) a += 100; }
-    S.kcalAdj = Math.max(-400, Math.min(400, a));
+    // weekly weigh-ins; at most one change every 4 weeks, from the slope of all weights in the last 5 weeks (needs 3+ spanning 3+ weeks)
+    var td = today(); if (S.kcalAdjAt && daysBetween(S.kcalAdjAt, td) < 28) return;
+    var L2 = wlog().filter(function (x) { return x.weight && daysBetween(x.date, td) <= 35; });
+    if (L2.length < 3 || daysBetween(L2[0].date, L2[L2.length - 1].date) < 21) return;
+    var xs = L2.map(function (x) { return daysBetween(L2[0].date, x.date) / 7; }), ys = L2.map(function (x) { return +x.weight; });
+    var mx = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length, my = ys.reduce(function (a, b) { return a + b; }, 0) / ys.length, nu = 0, de = 0;
+    xs.forEach(function (x, i) { nu += (x - mx) * (ys[i] - my); de += (x - mx) * (x - mx); });
+    var perWk = de ? nu / de : 0, g = goalOf(), a0 = S.kcalAdj || 0, a = a0;
+    if (g === 'lose') { if (perWk > -0.25) a -= 150; else if (perWk < -1) a += 150; }
+    else if (g === 'gain') { if (perWk < 0.1) a += 150; else if (perWk > 0.5) a -= 150; }
+    else { if (perWk > 0.25) a -= 150; else if (perWk < -0.25) a += 150; }
+    a = Math.max(-450, Math.min(450, a));
+    S.kcalAdjAt = td; S.kcalAdjLast = { date: td, perWk: Math.round(perWk * 100) / 100, step: a - a0 };
+    S.kcalAdj = a;
   }
+  function weighInCard() {
+    if (goalOf() === 'keep') return '';
+    var last = wlog().filter(function (x) { return x.weight; }).slice(-1)[0], adj = S.kcalAdjLast, h = '';
+    if (adj && daysBetween(adj.date, today()) <= 7) h += '<section class="card"><p class="small">' + esc(t(adj.step < 0 ? 'adjDown' : adj.step > 0 ? 'adjUp' : 'adjSame', { r: dec(Math.abs(adj.perWk)), dir: t(adj.perWk <= 0 ? 'adjLost' : 'adjGained'), k: Math.abs(adj.step) })) + '</p></section>';
+    if (last && daysBetween(last.date, today()) < 7) return h;
+    return h + '<section class="card"><div class="strong">' + esc(t('wiTitle')) + '</div><p class="small muted">' + esc(t('wiHow')) + '</p>' + weightEntry() + '</section>';
+  }
+
 
   // ---------- food log ----------
   function food(id) { if (!W._fm) { W._fm = {}; W.FOODS.forEach(function (x) { W._fm[x.id] = x; }); } return W._fm[id]; }
