@@ -1199,7 +1199,12 @@
   }
   function secOf(s) { var m = String(s || '').match(/(\d+)(?:\s*[–-]\s*\d+)?\s*s(?:ec)?\b(?!\s*hold)/); return m ? +m[1] : 0; }
   function restOf(s) { var m = String(s || '').match(/(\d+)(?:\s*[–-]\s*\d+)?\s*s\s*(?:rest|repos)|(?:rest|repos)\s*(\d+)/i); return m ? +(m[1] || m[2]) : 0; }
-  function setPlan(ex) {
+  // start-up phase: first 2 weeks from the first logged session, one set fewer on every exercise of 3+ sets
+  function startupFrom() { if (!S.startupFrom) { var ds = Object.keys(S.plan || {}).filter(function (d) { return (S.plan[d] || {}).ex || (S.plan[d] || {}).done; }).sort(); S.startupFrom = ds[0] || today(); save(); } return S.startupFrom; }
+  function startupOn() { return !S.startupOff && daysBetween(startupFrom(), today()) < 14; }
+  function suN(n) { return startupOn() && n > 2 ? n - 1 : n; }
+  function setPlan(ex) { return setPlan0(ex).map(function (g) { return [g[0], suN(g[1])]; }); }
+  function setPlan0(ex) {
     var s = String(ex.setsLabel || ''), m = s.match(/(\d+)\s*[RD]\s*\/\s*(\d+)\s*[LG]/);
     if (m) return [['R', +m[1]], ['L', +m[2]]];
     var me = s.match(/^\s*(\d+)\s*each\b/); if (me) return [['R', Math.min(6, +me[1])], ['L', Math.min(6, +me[1])]];
@@ -1229,6 +1234,24 @@
     return h + '<p class="tiny muted">' + esc(o.timed ? t('holdHint') : o.rest ? t('setHint') : t('setHint0')) + '</p></div>';
   }
   function allDone(name) { var s = (((plog(today()).ex || {})[name]) || {}).sets || {}; return Object.keys(s).length && Object.keys(s).every(function (k) { return s[k].ok; }); }
+  function estMin(wk) {
+    // ~40 s per set (or the hold), plus the rest between sets; warm-up counted at its listed minutes
+    var sec = 0;
+    (wk.exercises || []).forEach(function (ex) {
+      var st = ex.ladder ? ex.ladder.steps[ladderStep(ex.ladder)] : null, d = st ? String(st.dose) : '', mm = d.match(/(\d+)\s*[×x]/g);
+      var n = mm ? mm.reduce(function (a, x) { return a + suN(+x.match(/\d+/)[0]); }, 0) : setPlan(ex).reduce(function (a, g) { return a + g[1]; }, 0);
+      var hold = secOf(d) || 40, rest = ex.noRest ? 0 : (secOf(ex.rest) || 45);
+      sec += n * (Math.max(hold, 30) + 10) + Math.max(0, n - 1) * rest;
+    });
+    (wk.warmup || []).forEach(function (w) { var m = String(w.dur || '').match(/(\d+)\s*min/); sec += m ? +m[1] * 60 : 120; });
+    return Math.round(sec / 300) * 5;
+  }
+  function startupBanner(wk) {
+    var on = startupOn(), end = addDays(startupFrom(), 13);
+    return '<section class="card"><div class="row"><span class="strong">' + esc(t('estTime', { m: estMin(wk) })) + '</span></div>' +
+      (on ? '<p class="small">' + esc(t('startupOn', { d: fmtDate(end) })) + '</p>' : '') +
+      ((daysBetween(startupFrom(), today()) < 14) ? '<button class="link small" data-a="startupTog">' + esc(t(on ? 'startupStop' : 'startupResume')) + '</button>' : '') + '</section>';
+  }
   function exLogName(ex) { var st = ex.ladder ? ex.ladder.steps[ladderStep(ex.ladder)] : null; if (st && String(st.dose).indexOf('·') > 0 && /^[a-z]/i.test(st.dose)) return ex.name + ' · ' + String(st.dose).split('·').pop().trim().replace(/\s+\d.*$/, ''); return st && /^\s*\d+\s*[×x]\s*\d+(?:\s*[–-]\s*\d+)?\s*s\b/.test(String(st.dose)) ? ex.name + ' · ' + st.name : ex.name; }
   function exCard(ex, key) {
     var timed = !!ex.timed || (!/\d+\s*m\b/.test(ex.setsLabel) && secOf(ex.setsLabel + ' ' + (ex.repsLabel || '')) > 0);
@@ -1246,13 +1269,13 @@
     var parts = lst ? String(lst.dose).split('·').map(function (x) { return x.trim().match(/^([a-zà-ÿ][a-zà-ÿ\s-]*?)\s+(\d+)\s*[×x]\s*(\d+(?:\s*[–-]\s*\d+)?)\s*(s\b)?\s*(each|par côté)?/i); }) : [];
     if (parts.length > 1 && parts.every(function (m) { return m; })) {
       parts.forEach(function (m) {
-        var n = Math.min(6, +m[2]), each = !!m[5], tm = !!m[4], last = m === parts[parts.length - 1];
-        h += '<div class="strong small" style="margin-top:10px">' + esc(m[1]) + ' · ' + esc(m[2] + ' × ' + m[3] + (tm ? 's' : '') + (each ? ' ' + t('perSideAlt') : '')) + '</div>' +
+        var n = suN(Math.min(6, +m[2])), each = !!m[5], tm = !!m[4], last = m === parts[parts.length - 1];
+        h += '<div class="strong small" style="margin-top:10px">' + esc(m[1]) + ' · ' + esc(n + ' × ' + m[3] + (tm ? 's' : '') + (each ? ' ' + t('perSideAlt') : '')) + '</div>' +
           setTable(ex.name + ' · ' + m[1], [['', n]], { bw: true, timed: tm, hold: tm ? parseInt(m[3], 10) : 0, rest: last ? (secOf(ex.rest) || 60) : 0, reps: tm ? '' : m[3].replace(/\s/g, '') + (each ? ' ' + t('perSide') : '') });
       });
       return h + '</section>';
     }
-    if (lm) { var ln = ex.name + ' · ' + lst.name; h += setTable(ln, [['', Math.min(6, +lm[1])]], { bw: true, timed: true, hold: +lm[2], rest: secOf(ex.rest) || 60, reps: '' }); return h + '</section>'; }
+    if (lm) { var ln = ex.name + ' · ' + lst.name; h += setTable(ln, [['', suN(Math.min(6, +lm[1]))]], { bw: true, timed: true, hold: +lm[2], rest: secOf(ex.rest) || 60, reps: '' }); return h + '</section>'; }
     var rl = String(ex.repsLabel || '').match(/^(\d+)\s*\+\s*(\d+)\s*[LG]\b/);
     h += setTable(ex.name, setPlan(ex), { repsL: rl ? String(+rl[1] + +rl[2]) : '', noRest: !!ex.noRest, bw: !!ex.bodyweight, timed: timed, hold: timed ? (secOf(ex.repsLabel) || secOf(ex.setsLabel) || 30) : 0, rest: ex.noRest ? 0 : (secOf(ex.rest) || 60), reps: rl ? rl[1] : rp ? rp[1].replace(/\s/g, '') : '' });
     return h + '</section>';
@@ -1295,6 +1318,7 @@
       var wk = W.WP.WORKOUTS[wo.session];
       h += '<p class="small muted">' + esc(wk.focus) + '</p>' + footBlock(dn, false);
       h += '<div class="lab">' + esc(t('warmup')) + '</div>' + wk.warmup.map(function (w) { return itemCard(w, w.dur); }).join('');
+      h += startupBanner(wk);
       h += '<div class="lab">' + esc(t('exercises')) + '</div>' + wk.exercises.map(function (e) { return exCard(e); }).join('');
       h += '<button class="primary" data-a="planDone">' + esc(t('markComplete')) + '</button>';
     } else if (wo.type === 'foot') {
@@ -1692,6 +1716,7 @@
       var nOk = Object.keys(e.sets).filter(function (k) { return e.sets[k].ok; }).length; l.items = l.items || {}; l.items[d.ex] = nOk >= (+d.tot || 1);
       save(); rerender(); if (c.ok && +d.rest && nOk < (+d.tot || 1)) rtStart('rest', +d.rest);
     },
+    startupTog: function () { S.startupOff = !S.startupOff; save(); rerender(); },
     hold: function (d) { var s = +d.s || 30; rtStart('hold', s, function () { A.setTick(d, s); }); },
     rtAdd: function () { if (UI.rt) { UI.rt.left += 15; var el = document.getElementById('rtv'); if (el) el.textContent = mmss(UI.rt.left); } },
     rtStop: function () { rtEnd(); },
