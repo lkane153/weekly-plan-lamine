@@ -94,13 +94,15 @@ ja = sit(); jb = sit()
 def tp(foot, extra=lambda j: ''):
     return lambda j: cross(j, foot) + band(j['toe2'], (j['toe'][0] + 2, GROUND)) + extra(j)
 OUT['ext:tibpost'] = figure(P(ja, seat, tp(70)) + cap('ankle over the other knee', 75), P(jb, seat, tp(150, lambda j: bigtoe(j, 'toe2'))) + cap('raise up and in, slow down', 75), 'banded posterior tibialis raise')
-j1 = stand(thigh=0, shin=0, foot=90, ua=10, fa=10, hl=('leg',)); j2 = stand(thigh=0, shin=0, foot=35, ua=10, fa=10, hl=('leg',))
-heelband = lambda j: f'<rect x="{j["ankle"][0] - 5:.1f}" y="{j["ankle"][1] - 3:.1f}" width="9" height="5" rx="1" fill="#C9A58F"/>'
-OUT['ext:calfiso'] = figure(P(j1, heelband) + cap('mini band round the heels', 75), P(j2, heelband, bigtoe) + cap('up, big toe down, hold', 75), 'calf isometric with big toe pressure')
-footband = lambda j: f'<rect x="{(j["ankle"][0] + j["toe"][0]) / 2 - 5:.1f}" y="{(j["ankle"][1] + j["toe"][1]) / 2 - 3:.1f}" width="10" height="7" rx="1.5" fill="#B5483F"/>'
-k1 = stand(torso=12, thigh=30, shin=-25, foot=90, ua=65, fa=75, hl=('leg',)); k2 = stand(torso=12, thigh=30, shin=-25, foot=35, ua=65, fa=75, hl=('leg',))
+j1 = stand(thigh=0, shin=0, foot=90, ua=10, fa=10, hl=('leg',)); j2 = stand(thigh=0, shin=0, foot=30, ua=10, fa=10, hl=('leg',))
+def capR(*lines): return '<text x="54" y="40" font-size="8.5" text-anchor="end" fill="#888780">' + ''.join(f'<tspan x="54" dy="{0 if i == 0 else 11}">{l}</tspan>' for i, l in enumerate(lines)) + '</text>'
+heelup = lambda j: f'<path d="M{j["ankle"][0] - 6:.1f},{GROUND - 2:.1f} v-9 m-3,3 l3,-3 l3,3" fill="none" stroke="{HL}" stroke-width="1.3"/>'
+floorband = lambda j: f'<line x1="{j["ankle"][0] - 12:.1f}" y1="{GROUND - 1.5:.1f}" x2="{j["toe"][0] + 4:.1f}" y2="{GROUND - 1.5:.1f}" stroke="#B5483F" stroke-width="3.5" stroke-linecap="round"/>'
+OUT['ext:calfiso'] = figure(P(j1, floorband, bigtoe) + capR('band stretched', 'on the floor,', 'big toes pin it'), P(j2, floorband, lambda j: bigtoe(j) + heelup(j)) + capR('heels up,', 'stay up,', 'band stays taut'), 'calf isometric with big-toe pressure')
+footband = lambda j: f'<rect x="{(j["ankle"][0] + j["toe"][0]) / 2 - 3.5:.1f}" y="{(j["ankle"][1] + j["toe"][1]) / 2 - 2.5:.1f}" width="7" height="5" rx="1" fill="#B5483F"/>'
+k1 = stand(torso=12, thigh=30, shin=-25, foot=90, ua=65, fa=75, hl=('leg',)); k2 = stand(torso=12, thigh=30, shin=-25, foot=15, ua=65, fa=75, hl=('leg',))
 box = lambda j: f'<rect x="{j["hand"][0] + 1:.1f}" y="{j["hand"][1] - 4:.1f}" width="16" height="{GROUND - j["hand"][1] + 4:.1f}" rx="2" fill="#D3D1C7"/>'
-OUT['ext:bkcalf'] = figure(P(k1, lambda j: box(j) + footband(j)) + cap('hands on a box or wall, knees bent', 75), P(k2, lambda j: box(j) + footband(j), bigtoe) + cap('up onto the toes, then slowly down', 75), 'bent-knee calf raise, band round the feet')
+OUT['ext:bkcalf'] = figure(P(k1, lambda j: box(j) + footband(j)) + cap('hands on a box or wall, knees bent', 75), P(k2, lambda j: box(j) + footband(j), lambda j: bigtoe(j) + heelup(j)) + cap('up onto the toes, then slowly down', 75), 'bent-knee calf raise, band round the feet')
 json.dump(OUT, open('/tmp/batfig/figs.json', 'w'))
 html = '<html><body style="width:420px;background:#fff">' + ''.join(f'<div>{k}</div>' + v for k, v in OUT.items()) + '</body></html>'
 open('/tmp/batfig/p.html', 'w').write(html)
