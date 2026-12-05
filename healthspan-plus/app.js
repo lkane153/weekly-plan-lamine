@@ -1228,9 +1228,10 @@
     return h + '<p class="tiny muted">' + esc(o.timed ? t('holdHint') : o.rest ? t('setHint') : t('setHint0')) + '</p></div>';
   }
   function allDone(name) { var s = (((plog(today()).ex || {})[name]) || {}).sets || {}; return Object.keys(s).length && Object.keys(s).every(function (k) { return s[k].ok; }); }
+  function exLogName(ex) { var st = ex.ladder ? ex.ladder.steps[ladderStep(ex.ladder)] : null; return st && /^\s*\d+\s*[×x]\s*\d+(?:\s*[–-]\s*\d+)?\s*s\b/.test(String(st.dose)) ? ex.name + ' · ' + st.name : ex.name; }
   function exCard(ex, key) {
     var timed = !!ex.timed || (!/\d+\s*m\b/.test(ex.setsLabel) && secOf(ex.setsLabel + ' ' + (ex.repsLabel || '')) > 0);
-    var h = '<section class="card ex' + (allDone(ex.name) ? ' isdone' : '') + '"><div class="row"><span class="strong">' + esc(ex.name) + '</span><span class="small accent strong nowrap">' + esc(ex.setsLabel) + (ex.rest && ex.rest !== '—' ? ' · ' + esc(ex.rest) : '') + '</span></div>' +
+    var h = '<section class="card ex' + (allDone(exLogName(ex)) ? ' isdone' : '') + '"><div class="row"><span class="strong">' + esc(ex.name) + '</span><span class="small accent strong nowrap">' + esc(ex.setsLabel) + (ex.rest && ex.rest !== '—' ? ' · ' + esc(ex.rest) : '') + '</span></div>' +
       plainOf(ex.name) + figOf(ex.name);
     if (ex.repsLabel) h += '<div class="small accent strong">' + esc(ex.repsLabel) + '</div>';
     if (ex.tempo || ex.breathe) h += '<div class="chips small">' + (ex.tempo ? '<span class="chip">↕ ' + esc(ex.tempo) + '</span>' : '') + (ex.breathe ? '<span class="chip">◉ ' + esc(ex.breathe) + '</span>' : '') + '</div>';
@@ -1238,6 +1239,9 @@
     if (ex.tip) h += '<details class="small"><summary class="accent">' + esc(t('howTo')) + '</summary><p>' + esc(ex.tip) + '</p></details>';
     if (ex.ladder) h += ladderBox(ex.ladder);
     var rp = String(ex.setsLabel).match(/[×x]\s*(\d+(?:\s*[–-]\s*\d+)?)/);
+    // a ladder step dosed as a hold (e.g. "3 × 30–45s") logs seconds with a hold timer, under its own name so kg history stays clean
+    var lst = ex.ladder ? ex.ladder.steps[ladderStep(ex.ladder)] : null, lm = lst && String(lst.dose).match(/^\s*(\d+)\s*[×x]\s*(\d+)(?:\s*[–-]\s*\d+)?\s*s\b/);
+    if (lm) { var ln = ex.name + ' · ' + lst.name; h += setTable(ln, [['', Math.min(6, +lm[1])]], { bw: true, timed: true, hold: +lm[2], rest: secOf(ex.rest) || 60, reps: '' }); return h + '</section>'; }
     h += setTable(ex.name, setPlan(ex), { bw: !!ex.bodyweight, timed: timed, hold: timed ? (secOf(ex.repsLabel) || secOf(ex.setsLabel) || 30) : 0, rest: secOf(ex.rest) || 60, reps: rp ? rp[1].replace(/\s/g, '') : '' });
     return h + '</section>';
   }
