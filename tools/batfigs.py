@@ -81,11 +81,19 @@ OUT['bat:pelvaxis'] = figure(P(j, lambda j: wall(j) + toeball(j) + rot(j), lambd
 # ---- extra (not BAT): ankle and arch strength, 3 banded drills
 def band(a, b): return line(a, b, '#8A6D5B', 3)
 def bigtoe(j, k='toe'): return f'<circle cx="{j[k][0]:.1f}" cy="{j[k][1] - 1:.1f}" r="2.6" fill="{HL}"/>'
-def sit(**k): d = dict(hip=(62, GROUND - 34), torso=0, thigh=90, shin=0, ua=10, fa=60, thigh2=82, shin2=8, ground=False); d.update(k); return pose(**d)
-ja = sit(foot2=115, hl=('leg2',)); jb = sit(foot2=50, hl=('leg2',))
+def sit(**k): d = dict(hip=(62, GROUND - 34), torso=0, thigh=90, shin=0, foot=90, ua=10, fa=60, ground=False); d.update(k); return pose(**d)
+from figs import poly, v, add, L as FL
+def cross(j, foot):  # working ankle crossed over the other knee (figure-4), drawn on top
+    hip, k1 = j['hip'], j['knee']
+    k2 = (hip[0] + 13, hip[1] - 11); a2 = (k1[0] + 3, k1[1] - 5); t2 = add(a2, v(foot, FL['foot']))
+    j['toe2'] = t2
+    return poly([hip, k2, a2, t2], HL)
 from figs import bench, pose, stand
 seat = lambda j: bench(40, GROUND - 34, 36)
-OUT['ext:tibpost'] = figure(P(ja, lambda j: seat(j) + band(j['toe2'], (j['toe'][0] + 4, GROUND))) + cap('band under the forefoot', 75), P(jb, lambda j: seat(j) + band(j['toe2'], (j['toe'][0] + 4, GROUND)), lambda j: bigtoe(j, 'toe2')) + cap('raise up and in, slow down', 75), 'banded posterior tibialis raise')
+ja = sit(); jb = sit()
+def tp(foot, extra=lambda j: ''):
+    return lambda j: cross(j, foot) + band(j['toe2'], (j['toe'][0] + 2, GROUND)) + extra(j)
+OUT['ext:tibpost'] = figure(P(ja, seat, tp(70)) + cap('ankle over the other knee', 75), P(jb, seat, tp(150, lambda j: bigtoe(j, 'toe2'))) + cap('raise up and in, slow down', 75), 'banded posterior tibialis raise')
 j1 = stand(thigh=0, shin=0, foot=90, ua=10, fa=10, hl=('leg',)); j2 = stand(thigh=0, shin=0, foot=35, ua=10, fa=10, hl=('leg',))
 heelband = lambda j: f'<rect x="{j["ankle"][0] - 5:.1f}" y="{j["ankle"][1] - 3:.1f}" width="9" height="5" rx="1" fill="#C9A58F"/>'
 OUT['ext:calfiso'] = figure(P(j1, heelband) + cap('mini band round the heels', 75), P(j2, heelband, bigtoe) + cap('up, big toe down, hold', 75), 'calf isometric with big toe pressure')
