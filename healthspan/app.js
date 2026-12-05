@@ -51,12 +51,12 @@
   }
   function su() { return S.setup || {}; }
   function wlog() { if (!S.wlog) S.wlog = []; return S.wlog; }
-  function logBody(weight, waist) {
+  function logBody(weight, waist, bf) {
     var d = today(), L2 = wlog(), last = L2[L2.length - 1];
-    var e = { date: d, weight: +weight || null, waist: +waist || null };
-    if (!e.weight && !e.waist) return;
-    if (last && last.date === d) L2[L2.length - 1] = { date: d, weight: e.weight || last.weight, waist: e.waist || last.waist };
-    else if (!last || last.weight !== e.weight || last.waist !== e.waist) L2.push(e);
+    var e = { date: d, weight: +weight || null, waist: +waist || null, bf: +bf || null };
+    if (!e.weight && !e.waist && !e.bf) return;
+    if (last && last.date === d) L2[L2.length - 1] = { date: d, weight: e.weight || last.weight, waist: e.waist || last.waist, bf: e.bf || last.bf || null };
+    else if (!last || last.weight !== e.weight || last.waist !== e.waist || e.bf) L2.push(e);
   }
   function latestLog(key) { var L2 = wlog(); for (var i = L2.length - 1; i >= 0; i--) if (L2[i][key]) return L2[i][key]; return null; }
   function curWeight() { return latestLog('weight') || +su().weight || 70; }
@@ -166,9 +166,9 @@
       return '<button class="tab' + (on ? ' on' : '') + '" data-a="tab" data-to="' + x[0] + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(x[1]) + '</button>';
     }).join('') + '</nav>';
   }
-  function lineChart(pts, target, bandLo, bandHi) {
+  function lineChart(pts, target, bandLo, bandHi, fitBand) {
     if (!pts.length) return '<div class="muted small">' + esc(t('noData')) + '</div>';
-    var vals = pts.map(function (p) { return p[1]; }).concat(target ? [target] : []);
+    var vals = pts.map(function (p) { return p[1]; }).concat(target ? [target] : []).concat(fitBand ? [bandLo, bandHi] : []);
     var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), pad = (mx - mn) * 0.15 || mx * 0.03 || 1; mn -= pad; mx += pad;
     var Wd = 320, Ht = 110, X = function (i) { return pts.length === 1 ? Wd / 2 : 16 + i * (Wd - 32) / (pts.length - 1); }, Y = function (v) { return 10 + (Ht - 30) * (1 - (v - mn) / (mx - mn)); };
     var s = '<svg class="chart" viewBox="0 0 ' + Wd + ' ' + Ht + '" role="img" aria-label="chart">';
@@ -322,6 +322,20 @@
   }
   function protTarget() { var T = targets(); return T ? T.p : Math.round(nums().basis * 1.2); }
   // after each body check: compare weight now with about 4 weeks ago and nudge the energy target by 100 kcal
+  function slopeWk(L2, key) {
+    var P = L2.filter(function (x) { return x[key]; }); if (P.length < 3 || daysBetween(P[0].date, P[P.length - 1].date) < 21) return null;
+    var xs = P.map(function (x) { return daysBetween(P[0].date, x.date) / 7; }), ys = P.map(function (x) { return +x[key]; });
+    var mx = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length, my = ys.reduce(function (a, b) { return a + b; }, 0) / ys.length, nu = 0, de = 0;
+    xs.forEach(function (x, i) { nu += (x - mx) * (ys[i] - my); de += (x - mx) * (x - mx); });
+    return de ? nu / de : 0;
+  }
+  // healthy body-fat ranges by sex and age (Gallagher et al., Am J Clin Nutr 2000, linked to WHO/NIH BMI guidelines)
+  function bfRange() {
+    var x = su(), age = +x.age || 40, f = x.sex === 'f';
+    if (age < 40) return f ? [21, 32.9] : [8, 19.9];
+    if (age < 60) return f ? [23, 33.9] : [11, 21.9];
+    return f ? [24, 35.9] : [13, 24.9];
+  }
   function trendAdjust() {
     // weekly weigh-ins; at most one change every 4 weeks, from the slope of all weights in the last 5 weeks (needs 3+ spanning 3+ weeks)
     var td = today(); if (S.kcalAdjAt && daysBetween(S.kcalAdjAt, td) < 28) return;
@@ -335,13 +349,14 @@
     else if (g === 'gain') { if (perWk < 0.1) a += 150; else if (perWk > 0.5) a -= 150; }
     else { if (perWk > 0.25) a -= 150; else if (perWk < -0.25) a += 150; }
     a = Math.max(-450, Math.min(450, a));
-    S.kcalAdjAt = td; S.kcalAdjLast = { date: td, perWk: Math.round(perWk * 100) / 100, step: a - a0 };
+    var bfWk = slopeWk(L2, 'bf');
+    S.kcalAdjAt = td; S.kcalAdjLast = { date: td, perWk: Math.round(perWk * 100) / 100, step: a - a0, bfFlat: g === 'lose' && perWk < -0.25 && bfWk != null && bfWk >= 0 };
     S.kcalAdj = a;
   }
   function weighInCard() {
     if (goalOf() === 'keep') return '';
     var last = wlog().filter(function (x) { return x.weight; }).slice(-1)[0], adj = S.kcalAdjLast, h = '';
-    if (adj && daysBetween(adj.date, today()) <= 7) h += '<section class="card"><p class="small">' + esc(t(adj.step < 0 ? 'adjDown' : adj.step > 0 ? 'adjUp' : 'adjSame', { r: dec(Math.abs(adj.perWk)), dir: t(adj.perWk <= 0 ? 'adjLost' : 'adjGained'), k: Math.abs(adj.step) })) + '</p></section>';
+    if (adj && daysBetween(adj.date, today()) <= 7) h += '<section class="card"><p class="small">' + esc(t(adj.step < 0 ? 'adjDown' : adj.step > 0 ? 'adjUp' : 'adjSame', { r: dec(Math.abs(adj.perWk)), dir: t(adj.perWk <= 0 ? 'adjLost' : 'adjGained'), k: Math.abs(adj.step) })) + (adj.bfFlat ? ' ' + esc(t('adjBf')) : '') + '</p></section>';
     if (last && daysBetween(last.date, today()) < 7) return h;
     return h + '<section class="card"><div class="strong">' + esc(t('wiTitle')) + '</div><p class="small muted">' + esc(t('wiHow')) + '</p>' + weightEntry() + '</section>';
   }
@@ -634,7 +649,8 @@
     var w = UI.wl || {}, lastW = wlog().filter(function (x) { return x.weight; }).slice(-1)[0];
     return '<div class="wlform"><div class="strong small">' + esc(t('wlTitle')) + '</div>' + (lastW ? '<div class="tiny muted">' + esc(t('wlLast', { w: dec(lastW.weight), d: fmtDate(lastW.date) })) + '</div>' : '') +
       '<div class="grid2"><label class="small">' + esc(t('wlWeight')) + '<input type="number" inputmode="decimal" step="0.1" min="20" max="400" value="' + (w.weight || '') + '" data-in="wl" data-k="weight"></label>' +
-      '<label class="small">' + esc(t('wlWaist')) + '<input type="number" inputmode="decimal" step="0.5" min="30" max="250" value="' + (w.waist || '') + '" data-in="wl" data-k="waist"></label></div>' +
+      '<label class="small">' + esc(t('wlWaist')) + '<input type="number" inputmode="decimal" step="0.5" min="30" max="250" value="' + (w.waist || '') + '" data-in="wl" data-k="waist"></label>' +
+      '<label class="small">' + esc(t('wlBf')) + '<input type="number" inputmode="decimal" step="0.1" min="3" max="70" value="' + (w.bf || '') + '" data-in="wl" data-k="bf"></label></div>' +
       (UI.wlErr ? '<p class="small" style="color:var(--warn)">' + esc(t('wlErr')) + '</p>' : '') + '<button class="secondary" data-a="wlSave">' + esc(t('save')) + '</button></div>';
   }
   function viewBurstSheet() {
@@ -770,6 +786,8 @@
     h += '<div class="strong small">' + esc(t('colWeight')) + '</div>' + lineChart(lg.filter(function (x) { return x.weight; }).map(function (x) { return [fmtDate(x.date), x.weight]; }), tw, n.lo, n.hi);
     var wr = lg.filter(function (x) { return x.waist && su().height; }).map(function (x) { return [fmtDate(x.date), Math.round(x.waist / su().height * 100) / 100]; });
     if (wr.length) h += '<div class="strong small">' + esc(t('colWhtr')) + '</div>' + lineChart(wr, 0.5, 0.4, 0.49);
+    var bfp = lg.filter(function (x) { return x.bf; }).map(function (x) { return [fmtDate(x.date), x.bf]; }), bfr = bfRange();
+    if (bfp.length) h += '<div class="strong small">' + esc(t('colBf')) + '</div>' + lineChart(bfp, null, bfr[0], bfr[1], true) + '<p class="tiny muted">' + esc(t('bfNote', { lo: bfr[0], hi: bfr[1] })) + '</p>';
     if (+su().target && su().goal !== 'keep') { var diff = Math.round((curWeight() - su().target) * 10) / 10; var reached = su().goal === 'lose' ? diff <= 0 : diff >= 0; h += '<div class="savedline">' + esc(reached ? t('reached') : t('toGo', { k: Math.abs(diff) })) + ' · ' + esc(curWeight()) + ' → ' + esc(su().target) + ' kg</div>'; }
     h += '</section>';
     var last7 = weekData(addDays(today(), -6));
@@ -1118,9 +1136,9 @@
     fbad2: function (d) { var f = foodOf(d.d === 'y' ? addDays(today(), -1) : today()); f.bad = f.bad || {}; f.bad[d.k] = !f.bad[d.k]; save(); rerender(); },
     remDay: function (d) { S.setup.sessDays = S.setup.sessDays || {}; if (d.v) S.setup.sessDays[d.i] = d.v; else delete S.setup.sessDays[d.i]; save(); syncSched(); rerender(); },
     wlSave: function () {
-      var w = UI.wl || {}, wt = +String(w.weight || '').replace(',', '.'), ws = +String(w.waist || '').replace(',', '.');
-      if (!(wt >= 20 && wt <= 400) && !(ws >= 30 && ws <= 250)) { UI.wlErr = true; return rerender(); }
-      logBody(wt >= 20 && wt <= 400 ? wt : null, ws >= 30 && ws <= 250 ? ws : null); try { trendAdjust(); } catch (e) {}
+      var w = UI.wl || {}, wt = +String(w.weight || '').replace(',', '.'), ws = +String(w.waist || '').replace(',', '.'), bf = +String(w.bf || '').replace(',', '.');
+      if (!(wt >= 20 && wt <= 400) && !(ws >= 30 && ws <= 250) && !(bf >= 3 && bf <= 70)) { UI.wlErr = true; return rerender(); }
+      logBody(wt >= 20 && wt <= 400 ? wt : null, ws >= 30 && ws <= 250 ? ws : null, bf >= 3 && bf <= 70 ? bf : null); try { trendAdjust(); } catch (e) {}
       UI.wl = null; UI.wlErr = false; save(); UI.toast = t('toastSaved'); rerender();
     },
     nutTog: function (d) { UI.nut = UI.nut || {}; UI.nut[d.k] = !UI.nut[d.k]; rerender(); },
