@@ -1,6 +1,6 @@
 // Offline cache. Bump VERSION on each release so phones pick up the new files.
-var VERSION = 'hsm-v1.5.24';
-var FILES = ['./', 'index.html', 'content.js?v=m1.5.24', 'foods.js?v=m1.5.24', 'lib.js?v=m1.5.24', 'gen.js?v=m1.5.24', 'app.js?v=m1.5.24', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+var VERSION = 'hsm-v1.5.25';
+var FILES = ['./', 'index.html', 'content.js?v=m1.5.25', 'foods.js?v=m1.5.25', 'lib.js?v=m1.5.25', 'gen.js?v=m1.5.25', 'app.js?v=m1.5.25', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
 });

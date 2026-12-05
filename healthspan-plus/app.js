@@ -1202,6 +1202,7 @@
   function setPlan(ex) {
     var s = String(ex.setsLabel || ''), m = s.match(/(\d+)\s*[RD]\s*\/\s*(\d+)\s*[LG]/);
     if (m) return [['R', +m[1]], ['L', +m[2]]];
+    var me = s.match(/^\s*(\d+)\s*each\b/); if (me) return [['R', Math.min(6, +me[1])], ['L', Math.min(6, +me[1])]];
     var n = Math.min(6, +((s.match(/\d+/) || [3])[0]) || 3);
     if (ex.asymmetric) { var wk = ex.weak || (S.answers || {}).side; return [['R', n + (wk === 'right' ? 1 : 0)], ['L', n + (wk === 'left' ? 1 : 0)]]; }
     return [['', n]];
@@ -1221,7 +1222,7 @@
         var cell = function (f, step, ph) { return '<input type="number" inputmode="decimal" step="' + step + '" value="' + (c[f] == null ? '' : esc(c[f])) + '" placeholder="' + (p[f] != null ? esc(dec(p[f])) : ph || '–') + '" data-in="setcell" data-ex="' + esc(name) + '" data-k="' + k + '" data-f="' + f + '" data-u="' + (o.timed ? 's' : o.bw ? 'b' : '') + '" aria-label="' + esc(k + ' ' + f) + '">'; };
         var dat = ' data-ex="' + esc(name) + '" data-k="' + k + '" data-rest="' + (o.rest || 0) + '" data-tot="' + tot + '" data-u="' + (o.timed ? 's' : o.bw ? 'b' : '') + '"';
         h += '<div class="setrow' + cols + (ok ? ' ok' : '') + '"><span class="strong small">' + esc(g[0] ? (g[0] === 'R' ? t('sideR') : t('sideL')) + ' ' + i : i) + '</span>' + (o.bw ? '' : cell('w', 0.5)) +
-          (o.timed ? '<span class="holdc">' + cell('r', 5, String(o.hold)) + '<button class="pill sm" data-a="hold" data-s="' + (c.r || p.r || o.hold) + '"' + dat + ' aria-label="' + esc(t('holdT')) + '">▶</button></span>' : cell('r', 1, o.reps)) +
+          (o.timed ? '<span class="holdc">' + cell('r', 5, String(o.hold)) + '<button class="pill sm" data-a="hold" data-s="' + (c.r || p.r || o.hold) + '"' + dat + ' aria-label="' + esc(t('holdT')) + '">▶</button></span>' : cell('r', 1, g[0] === 'L' && o.repsL ? o.repsL : o.reps)) +
           '<button class="tick' + (ok ? ' on' : '') + '" aria-pressed="' + ok + '" aria-label="' + esc(t('done')) + '" data-a="setTick"' + dat + '>✓</button></div>';
       }
     });
@@ -1245,14 +1246,15 @@
     var parts = lst ? String(lst.dose).split('·').map(function (x) { return x.trim().match(/^([a-zà-ÿ][a-zà-ÿ\s-]*?)\s+(\d+)\s*[×x]\s*(\d+(?:\s*[–-]\s*\d+)?)\s*(s\b)?\s*(each|par côté)?/i); }) : [];
     if (parts.length > 1 && parts.every(function (m) { return m; })) {
       parts.forEach(function (m) {
-        var n = Math.min(6, +m[2]), each = !!m[5], tm = !!m[4];
-        h += '<div class="strong small" style="margin-top:10px">' + esc(m[1]) + ' · ' + esc(m[2] + ' × ' + m[3] + (tm ? 's' : '') + (each ? ' ' + m[5] : '')) + '</div>' +
-          setTable(ex.name + ' · ' + m[1], each ? [['R', n], ['L', n]] : [['', n]], { bw: true, timed: tm, hold: tm ? parseInt(m[3], 10) : 0, rest: 0, reps: tm ? '' : m[3].replace(/\s/g, '') });
+        var n = Math.min(6, +m[2]), each = !!m[5], tm = !!m[4], last = m === parts[parts.length - 1];
+        h += '<div class="strong small" style="margin-top:10px">' + esc(m[1]) + ' · ' + esc(m[2] + ' × ' + m[3] + (tm ? 's' : '') + (each ? ' ' + t('perSideAlt') : '')) + '</div>' +
+          setTable(ex.name + ' · ' + m[1], [['', n]], { bw: true, timed: tm, hold: tm ? parseInt(m[3], 10) : 0, rest: last ? (secOf(ex.rest) || 60) : 0, reps: tm ? '' : m[3].replace(/\s/g, '') + (each ? ' ' + t('perSide') : '') });
       });
       return h + '</section>';
     }
     if (lm) { var ln = ex.name + ' · ' + lst.name; h += setTable(ln, [['', Math.min(6, +lm[1])]], { bw: true, timed: true, hold: +lm[2], rest: secOf(ex.rest) || 60, reps: '' }); return h + '</section>'; }
-    h += setTable(ex.name, setPlan(ex), { bw: !!ex.bodyweight, timed: timed, hold: timed ? (secOf(ex.repsLabel) || secOf(ex.setsLabel) || 30) : 0, rest: secOf(ex.rest) || 60, reps: rp ? rp[1].replace(/\s/g, '') : '' });
+    var rl = String(ex.repsLabel || '').match(/^(\d+)\s*\+\s*(\d+)\s*[LG]\b/);
+    h += setTable(ex.name, setPlan(ex), { repsL: rl ? String(+rl[1] + +rl[2]) : '', noRest: !!ex.noRest, bw: !!ex.bodyweight, timed: timed, hold: timed ? (secOf(ex.repsLabel) || secOf(ex.setsLabel) || 30) : 0, rest: ex.noRest ? 0 : (secOf(ex.rest) || 60), reps: rl ? rl[1] : rp ? rp[1].replace(/\s/g, '') : '' });
     return h + '</section>';
   }
   function ladderBox(ld) {
