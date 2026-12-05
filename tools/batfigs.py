@@ -98,8 +98,9 @@ j1 = stand(thigh=0, shin=0, foot=90, ua=10, fa=10, hl=('leg',)); j2 = stand(thig
 heelband = lambda j: f'<rect x="{j["ankle"][0] - 5:.1f}" y="{j["ankle"][1] - 3:.1f}" width="9" height="5" rx="1" fill="#C9A58F"/>'
 OUT['ext:calfiso'] = figure(P(j1, heelband) + cap('mini band round the heels', 75), P(j2, heelband, bigtoe) + cap('up, big toe down, hold', 75), 'calf isometric with big toe pressure')
 footband = lambda j: f'<rect x="{(j["ankle"][0] + j["toe"][0]) / 2 - 5:.1f}" y="{(j["ankle"][1] + j["toe"][1]) / 2 - 3:.1f}" width="10" height="7" rx="1.5" fill="#B5483F"/>'
-k1 = stand(torso=12, thigh=-30, shin=25, foot=90, ua=20, fa=20, hl=('leg',)); k2 = stand(torso=12, thigh=-30, shin=15, foot=35, ua=20, fa=20, hl=('leg',))
-OUT['ext:bkcalf'] = figure(P(k1, footband) + cap('knees bent, knee over toe at the bottom', 75), P(k2, footband, bigtoe) + cap('drive up against the band, squeeze', 75), 'bent-knee calf raise, resisted')
+k1 = stand(torso=12, thigh=30, shin=-25, foot=90, ua=65, fa=75, hl=('leg',)); k2 = stand(torso=12, thigh=30, shin=-25, foot=35, ua=65, fa=75, hl=('leg',))
+box = lambda j: f'<rect x="{j["hand"][0] + 1:.1f}" y="{j["hand"][1] - 4:.1f}" width="16" height="{GROUND - j["hand"][1] + 4:.1f}" rx="2" fill="#D3D1C7"/>'
+OUT['ext:bkcalf'] = figure(P(k1, lambda j: box(j) + footband(j)) + cap('hands on a box or wall, knees bent', 75), P(k2, lambda j: box(j) + footband(j), bigtoe) + cap('up onto the toes, then slowly down', 75), 'bent-knee calf raise, band round the feet')
 json.dump(OUT, open('/tmp/batfig/figs.json', 'w'))
 html = '<html><body style="width:420px;background:#fff">' + ''.join(f'<div>{k}</div>' + v for k, v in OUT.items()) + '</body></html>'
 open('/tmp/batfig/p.html', 'w').write(html)
