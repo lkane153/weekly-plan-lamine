@@ -73,6 +73,11 @@ def groin(j): return mark((j['hip'][0] + 4, j['hip'][1] - 8), 6)
 j1 = lie(hip=(64, GROUND - 10), thigh=135, shin=182, foot=180, ua=80, fa=100, hl=('leg',))
 j2 = lie(hip=(64, GROUND - 10), thigh=158, shin=182, foot=180, ua=80, fa=100, hl=('leg',))
 OUT['bat:unwind'] = figure(P(j1, lambda j: wall(j) + towel(j) + tripod(j), groin) + cap('both tripods even, groin soft', 75), P(j2, lambda j: wall(j) + towel(j) + tripod(j), groin) + cap('when easy, slide a little higher', 75), 'lower-body unwind lift')
+# ---- day 6: pelvic axis isolation (feet on the wall at 90/90, only the big-toe balls touch, legs rotate in and out from the hip)
+def toeball(j): return f'<circle cx="{j["toe"][0] + 1:.1f}" cy="{(j["ankle"][1] + j["toe"][1]) / 2 + 3:.1f}" r="2.6" fill="{HL}"/>'
+def rot(j): kx, ky = j['knee']; return f'<path d="M{kx - 9:.1f},{ky + 3:.1f} A 9 4 0 0 0 {kx + 9:.1f},{ky + 3:.1f}" fill="none" stroke="{HL}" stroke-width="1.5"/><path d="M{kx + 9:.1f},{ky + 3:.1f} l-4,-1 m4,1 l-1,-4" stroke="{HL}" stroke-width="1.5" fill="none"/>'
+j = lie(hip=(70, GROUND - 10), thigh=180, shin=90, foot=180, ua=80, fa=100, hl=('leg',))
+OUT['bat:pelvaxis'] = figure(P(j, lambda j: wall(j) + toeball(j) + rot(j), lambda j: mark((j['hip'][0], j['hip'][1] - 4), 7)) + cap('one leg: roll in and out from the hip', 75), P(j, lambda j: wall(j) + toeball(j) + rot(j), lambda j: mark((j['hip'][0], j['hip'][1] - 4), 7)) + cap('then both legs together', 75), 'pelvic axis isolation')
 json.dump(OUT, open('/tmp/batfig/figs.json', 'w'))
 html = '<html><body style="width:420px;background:#fff">' + ''.join(f'<div>{k}</div>' + v for k, v in OUT.items()) + '</body></html>'
 open('/tmp/batfig/p.html', 'w').write(html)
