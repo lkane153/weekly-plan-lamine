@@ -1063,7 +1063,9 @@
         { id: 'bkcalf', fig: 'ext:bkcalf', sides: 0, seg: [['Set 1: up and down, 10 to 20 controlled reps', 'Série 1 : montée et descente, 10 à 20 répétitions contrôlées', 45], ['Rest', 'Repos', 20], ['Set 2', 'Série 2', 45], ['Rest', 'Repos', 20], ['Set 3', 'Série 3', 45]], en: ['3 · Bent-knee calf raise with resisted ankle eversion, 3 × 10–20 reps', 'Hands on a wall or a box for balance. Mini band around both feet, just below the ankles, knees bent and staying bent throughout. Rise onto the toes, then lower slowly. The band pulls the ankles inward: resist it to switch on the inner ankle muscles. Drive up, squeeze the calves, big-toe pressure, then lower all the way with the knee travelling over the toe for a deep stretch.'], fr: ['3 · Relevé des mollets genoux fléchis, éversion contre résistance, 3 × 10–20 répétitions', 'Mains sur un mur ou une caisse pour l’équilibre. Mini-bande autour des deux pieds, juste sous les chevilles, genoux fléchis pendant tout l’exercice. Montez sur la pointe des pieds, puis redescendez lentement. La bande tire les chevilles vers l’intérieur : résistez pour activer les muscles de la cheville intérieure. Montez, serrez les mollets, pression du gros orteil, puis redescendez complètement, le genou passant au-dessus des orteils pour un étirement profond.'] }
       ] }
   ];
-  function batDay(d) { return Math.max(1, daysBetween(BAT_START, d || today()) + 1); }
+  // the course skipped a day (day 7 was not released): from 6 Dec the course is one day ahead of the calendar count
+  var BAT_SKIPS = ['2026-12-06'];
+  function batDay(d) { d = d || today(); return Math.max(1, daysBetween(BAT_START, d) + 1 + BAT_SKIPS.filter(function (x) { return d >= x; }).length); }
   function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (!x.extra && x.day <= n) cur = x; }); return cur; }
   function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
   function batCur() { return (UI.bt && UI.bt.drill && batById(UI.bt.drill)) || batDrill(today()); }
