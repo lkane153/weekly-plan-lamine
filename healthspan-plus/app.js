@@ -1069,8 +1069,33 @@
   function batCur() { return (UI.bt && UI.bt.drill && batById(UI.bt.drill)) || batDrill(today()); }
   function batLog(d) { if (!S.bat) S.bat = {}; if (!S.bat[d]) S.bat[d] = {}; var b = S.bat[d]; if (!b.sides) b.sides = {}; if (plog(d).bat && !b.am) b.am = true; return b; }
   function batPmOn(d) { var b = (S.bat || {})[d] || {}; if (b.pmOn) return true; if (b.pmOff) return false; return batDrill(d).pm !== false; }
+  // self-test days: repeat the Day 0 wall-leaning and belly rotation tests and compare
+  var BAT_TEST_DAYS = [8];
+  function batIsTest(d) { return BAT_TEST_DAYS.indexOf(batDay(d)) >= 0; }
+  function testCard(td) {
+    var b = batLog(td), r = b.test;
+    return '<section class="card bat"><div class="lab warn">' + esc(t('batDayLab', { n: batDay(td) })) + ' · ' + esc(t('btTitle')) + '</div><p class="small">' + esc(t('btIntro')) + '</p>' +
+      (r ? '<div class="savedline">✓ ' + esc(t('btSaved')) + '</div><button class="link small" data-a="go" data-to="battest">' + esc(t('btEdit')) + '</button>' : '<button class="primary" data-a="go" data-to="battest">' + esc(t('btOpen')) + '</button>') +
+      '<button class="link small" data-a="go" data-to="batlib">' + esc(t('btLib')) + '</button></section>';
+  }
+  function viewBatTest() {
+    var td = today(), b = batLog(td), r = UI.btt || (UI.btt = JSON.parse(JSON.stringify(b.test || {})));
+    var ch = function (k, opts) { return '<div class="opts">' + opts.map(function (o) { return opt(t(o), r[k] === o, false, 'bttSet', 'data-k="' + k + '" data-v="' + o + '"'); }).join('') + '</div>'; };
+    var list = function (k) { return '<ul class="small">' + t(k).split('|').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
+    var prev = Object.keys(S.bat || {}).filter(function (d) { return d < td && S.bat[d].test; }).sort().pop();
+    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('btTitle')) + '</h1><p class="small">' + esc(t('btHow')) + '</p>';
+    h += '<section class="card"><div class="strong">1 · ' + esc(t('btWall')) + '</div><p class="small muted">' + esc(t('btWallWhy')) + '</p>' + list('btWallList') +
+      '<div class="strong small">' + esc(t('btWallQ')) + '</div>' + ch('wall', ['btCloser', 'btSame', 'btFurther']) +
+      '<label class="small">' + esc(t('btGap')) + '<input type="number" inputmode="decimal" step="0.5" min="0" max="20" value="' + (r.gap == null ? '' : r.gap) + '" data-in="btt" data-k="gap"></label></section>';
+    h += '<section class="card"><div class="strong">2 · ' + esc(t('btRot')) + '</div><p class="small muted">' + esc(t('btRotWhy')) + '</p>' + list('btRotList') +
+      '<div class="strong small">' + esc(t('btRotQ')) + '</div>' + ch('rot', ['btMoreEven', 'btSame', 'btLessEven']) +
+      '<div class="strong small">' + esc(t('btRotFar')) + '</div>' + ch('far', ['btLeft', 'btEven', 'btRight']) + '</section>';
+    h += '<section class="card"><p class="small">' + esc(t('btMind')) + '</p>' + (prev ? '<p class="small muted">' + esc(t('btPrev', { d: fmtDate(prev), w: t(S.bat[prev].test.wall || 'btSame'), r: t(S.bat[prev].test.rot || 'btSame') })) + '</p>' : '') + '</section>';
+    return h + '<button class="primary" data-a="bttSave">' + esc(t('save')) + '</button></main>';
+  }
   function batCard() {
     var td = today(), b = batLog(td), dr = batDrill(td);
+    if (batIsTest(td)) return testCard(td);
     var slot = function (k, lab) {
       return '<div class="sess"><div class="grow"><div class="strong small">' + esc(lab) + '</div></div>' +
         (b[k] ? '<span class="accent strong small">✓ ' + esc(t('done')) + '</span>' : '<button class="link small" data-a="batMark" data-k="' + k + '">' + esc(t('batMark')) + '</button><button class="pill" data-a="batOpen" data-k="' + k + '">▶ ' + esc(t('start')) + '</button>') + '</div>';
@@ -1504,7 +1529,7 @@
       maybeAdvance(); try { syncSched(); } catch (e) {}
       var v = UI.sub || UI.tab;
       html = v === 'today' ? viewToday() : v === 'food' ? viewFood() : v === 'why' ? viewWhy() : v === 'progress' ? viewProgress() : v === 'me' ? viewSettings() :
-        v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'session' ? viewSession() : v === 'bat' ? viewBat() : v === 'batcheck' ? viewBatCheck() : v === 'batlib' ? viewBatLib() : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
+        v === 'bodycheck' ? viewBodyCheck() : v === 'heart' ? viewHeart() : v === 'timer' ? viewTimer() : v === 'session' ? viewSession() : v === 'bat' ? viewBat() : v === 'batcheck' ? viewBatCheck() : v === 'battest' ? viewBatTest() : v === 'batlib' ? viewBatLib() : v === 'settings' ? viewSettings() : v === 'editSetup' ? viewSetup(true) : viewToday();
       if (!UI.sub || UI.sub === 'heart') html += nav();
       if (UI.btimer) html += viewBurstTimer();
       if (UI.walk) html += viewWalkSheet();
@@ -1686,6 +1711,8 @@
     batGo: function () { var bt = UI.bt, dr = batCur(); bt.tl = batTL(dr, bt.mins); bt.total = batTotal(dr, bt.mins); bt.left = bt.total; bt.pos = 0; bt.seg = 0; bt.ts = Date.now(); bt.running = true; beep(1); keepAwake(true); say(batSegSay(dr, bt.tl, 0)); if (batTicker) clearInterval(batTicker); batTicker = setInterval(batTick, 1000); rerender(); },
     batToggle: function () { var bt = UI.bt; bt.running = !bt.running; if (bt.running) { bt.ts = Date.now(); keepAwake(true); say(t('sayResume')); if (!batTicker) batTicker = setInterval(batTick, 1000); } else { keepAwake(false); try { speechSynthesis.cancel(); } catch (e) {} } rerender(); },
     batPmSet: function (d) { var b = batLog(today()); if (d.v === '1') { b.pmOn = true; delete b.pmOff; } else { b.pmOff = true; delete b.pmOn; } save(); try { syncSched(); } catch (e) {} rerender(); },
+    bttSet: function (d) { UI.btt[d.k] = UI.btt[d.k] === d.v ? null : d.v; rerender(); },
+    bttSave: function () { var b = batLog(today()); b.test = UI.btt || {}; b.am = true; UI.btt = null; save(); UI.toast = t('btSaved'); go('today'); },
     batLibOpen: function (d) { var dr = batById(d.id); UI.bt = { slot: 'lib', drill: d.id, mins: (dr.mins || [5, 10])[0] }; go('bat'); },
     batFinish: function () {
       if (batTicker) { clearInterval(batTicker); batTicker = null; } keepAwake(false);
@@ -1818,6 +1845,7 @@
     if (k === 'rem') { if (el.value) { S.setup[el.dataset.k] = el.value; save(); syncSched(); } return; }
     if (k === 'remday') { if (el.value) { S.setup.sessDays = S.setup.sessDays || {}; S.setup.sessDays[el.dataset.i] = el.value; save(); syncSched(); } return; }
     if (k === 'wl') { UI.wl = UI.wl || {}; UI.wl[el.dataset.k] = el.value; UI.wlErr = false; return; }
+    if (k === 'btt') { if (!UI.btt) UI.btt = {}; var gv = String(el.value).replace(',', '.'); UI.btt.gap = gv === '' ? null : +gv; return; }
     if (k === 'supph') { if (!S.supph) S.supph = {}; S.supph[el.dataset.k] = el.value.trim(); save(); return; }
     if (k === 'supp') { if (!S.supp) S.supp = {}; S.supp[el.dataset.k] = el.value === '' ? '' : Math.max(0, +el.value); save(); return; }
     if (k === 'num') { var o = { rep: UI.sheet, bcStep: UI.bc, logStep: UI.log, walkStep: UI.walk }[el.dataset.ctx]; if (o) o[el.dataset.k] = el.value === '' ? null : Math.max(0, +el.value); if (e.type === 'change') setTimeout(rerender, 0); return; }
