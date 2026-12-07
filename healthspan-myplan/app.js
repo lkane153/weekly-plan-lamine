@@ -668,6 +668,31 @@
   }
 
   // ---------- 3-minute burst timer ----------
+
+  // ---------- tap counter: big + button, a buzz on every tap, a longer buzz every 5, voice at the target ----------
+  function cntDigits(n) { var d = String(n); while (d.length < 3) d = '0' + d; return d.split('').map(function (x) { return '<span>' + x + '</span>'; }).join(''); }
+  function cntBox(key, target) {
+    if (!UI.cnt || UI.cnt.key !== key) UI.cnt = { key: key, n: 0 };
+    UI.cnt.target = target || 0;
+    return '<div class="tapc"><div class="small muted center">' + esc(t('cntTitle')) + (target ? ' · ' + esc(t('cntTarget', { n: target })) : '') + '</div>' +
+      '<div class="cntnum" id="cntnum" role="status" aria-live="polite">' + cntDigits(UI.cnt.n) + '</div>' +
+      '<div class="cntbtns"><button class="cntb rs" data-cnt="0" aria-label="' + esc(t('cntReset')) + '">↺</button><button class="cntb" data-cnt="-1" aria-label="−1">−</button><button class="cntb plus" data-cnt="1" aria-label="+1">+</button></div>' +
+      '<p class="tiny muted center">' + esc(t('cntHint')) + '</p></div>';
+  }
+  function cntTap(d) {
+    var c = UI.cnt; if (!c) return;
+    c.n = d === 0 ? 0 : Math.max(0, c.n + d);
+    var buzz = d === 0 ? [60, 60, 60] : d < 0 ? 15 : (c.target && c.n === c.target) ? [300, 120, 300, 120, 300] : c.n % 5 === 0 ? 180 : 35;
+    try { if (navigator.vibrate) navigator.vibrate(buzz); } catch (e) {}
+    if (d > 0 && c.target && c.n === c.target) say(t('cntSayDone', { n: c.n }));
+    var el = document.getElementById('cntnum'); if (el) el.innerHTML = cntDigits(c.n);
+    var sv = document.getElementById('cntsave'); if (sv) sv.textContent = t('cntSave', { n: c.n, k: UI.csheet ? UI.csheet.lab : '' });
+  }
+  function viewCntSheet() {
+    var c = UI.csheet, tg = parseInt(c.tg, 10) || 0;
+    return '<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(c.ex) + '"><div class="row"><div><div class="muted small">' + esc(t('cntSetLab', { k: c.lab })) + '</div><h2>' + esc(c.ex) + '</h2></div><button class="round" aria-label="' + esc(t('close')) + '" data-a="cntClose">×</button></div>' +
+      cntBox('set:' + c.ex + ':' + c.k, tg) + '<button class="primary" id="cntsave" data-a="cntLog">' + esc(t('cntSave', { n: UI.cnt.n, k: c.lab })) + '</button></div></div>';
+  }
   function viewBurstTimer() {
     var b = UI.btimer, e = exL(S.setup.ex[b.i]), m = Math.floor(b.left / 60), s = b.left % 60;
     var cue = b.left === 0 ? t('btDone') : b.left <= 10 ? t('btLast') : b.left <= 90 ? t('btHalf') : t('btGo');
@@ -675,7 +700,7 @@
     return '<div class="scrim"><div class="sheet timersheet" role="dialog" aria-modal="true" aria-label="' + esc(e[0]) + '">' +
       '<div class="row"><div><div class="muted small">' + esc(t('burst')) + ' ' + (b.i + 1) + ' / 3</div><h2 class="h2big">' + esc(e[0]) + '</h2></div><button class="round" aria-label="' + esc(t('close')) + '" data-a="btClose">×</button></div>' +
       '<div class="tclock" role="timer" aria-live="off">' + m + ':' + pad(s) + '</div><div class="meter big"><div style="width:' + pct + '%"></div></div>' +
-      '<p class="center strong" aria-live="polite">' + esc(cue) + '</p><p class="small muted center">' + esc(t('todayVigorous')) + '</p><p class="small">' + esc(e[1]) + '</p>' +
+      '<p class="center strong" aria-live="polite">' + esc(cue) + '</p>' + (e[2] ? cntBox('burst' + b.i, 0) : '') + '<p class="small muted center">' + esc(t('todayVigorous')) + '</p><p class="small">' + esc(e[1]) + '</p>' +
       (b.left > 0 ? '<button class="primary" data-a="btToggle">' + esc(b.running ? t('pause') : (b.left < 180 ? t('resume') : t('start'))) + '</button>' : '') +
       '<button class="' + (b.left > 0 ? 'secondary' : 'primary') + '" data-a="btFinish">' + esc(t('btFinishBtn')) + '</button></div></div>';
   }
@@ -1072,6 +1097,10 @@
           '<button class="tick' + (ok ? ' on' : '') + '" aria-pressed="' + ok + '" aria-label="' + esc(t('done')) + '" data-a="setTick"' + dat + '>✓</button></div>';
       }
     });
+    if (!o.timed) {
+      var nx = null; groups.forEach(function (g) { for (var i = 1; i <= g[1]; i++) { var k = g[0] + i; if (!nx && !(sets[k] || {}).ok) nx = { k: k, lab: g[0] ? (g[0] === 'R' ? t('sideR') : t('sideL')) + ' ' + i : String(i), tg: g[0] === 'L' && o.repsL ? o.repsL : o.reps }; } });
+      if (nx) h += '<button class="secondary sm cntopen" data-a="cntOpen" data-ex="' + esc(name) + '" data-k="' + nx.k + '" data-lab="' + esc(nx.lab) + '" data-tg="' + esc(nx.tg || '') + '" data-rest="' + (o.rest || 0) + '" data-tot="' + tot + '" data-u="' + (o.bw ? 'b' : '') + '">' + esc(t('cntOpen', { k: nx.lab })) + '</button>';
+    }
     return h + '<p class="tiny muted">' + esc(o.timed ? t('holdHint') : o.rest ? t('setHint') : t('setHint0')) + '</p></div>';
   }
   function allDone(name) { var s = (((plog(today()).ex || {})[name]) || {}).sets || {}; return Object.keys(s).length && Object.keys(s).every(function (k) { return s[k].ok; }); }
@@ -1351,13 +1380,14 @@
       if (UI.btimer) html += viewBurstTimer();
       if (UI.walk) html += viewWalkSheet();
       if (UI.sheet) html += viewBurstSheet();
+      if (UI.csheet) html += viewCntSheet();
       if (UI.log) html += viewLogSheet();
       if (UI.mf) html += viewMfSheet();
     }
     if (UI.rt && UI.sub !== 'session' && UI.sub !== 'block') rtEnd();
     root.innerHTML = html + rtHTML();
     document.documentElement.lang = L();
-    document.body.classList.toggle('noscroll', !!(UI.mf || UI.pick || UI.sheet || UI.log || UI.btimer || UI.walk));
+    document.body.classList.toggle('noscroll', !!(UI.mf || UI.pick || UI.sheet || UI.log || UI.btimer || UI.walk || UI.csheet));
     if (scrollKeep != null) window.scrollTo(0, scrollKeep); else window.scrollTo(0, 0);
     UI.keepScroll = false;
   }
@@ -1460,14 +1490,14 @@
       var i = +d.i, rec = (peekDay(today()) || { b: [] }).b[i], last = lastResult(S.setup.ex[i], today());
       UI.toast = ''; UI.sheet = { i: i, talk: rec ? rec.talk : null, n: rec && rec.n != null ? rec.n : (last != null ? last : 0) }; rerender();
     },
-    startBurst: function (d) { stopTicker(); UI.toast = ''; UI.btimer = { i: +d.i, left: 180, running: false }; rerender(); },
+    startBurst: function (d) { stopTicker(); UI.toast = ''; UI.cnt = null; UI.btimer = { i: +d.i, left: 180, running: false }; rerender(); },
     btToggle: function () {
       var b = UI.btimer; if (!b) return;
       if (b.running) { stopTicker(); b.running = false; keepAwake(false); } else { stopTicker(); b.running = true; beep(1); keepAwake(true); ticker = setInterval(btTick, 1000); }
       rerender();
     },
     btClose: function () { stopTicker(); keepAwake(false); UI.btimer = null; rerender(); },
-    btFinish: function () { var i = UI.btimer.i; stopTicker(); keepAwake(false); UI.btimer = null; A.openBurst({ i: i }); },
+    btFinish: function () { var i = UI.btimer.i, cn = UI.cnt && UI.cnt.key === 'burst' + i ? UI.cnt.n : 0; stopTicker(); keepAwake(false); UI.btimer = null; UI.cnt = null; A.openBurst({ i: i }); if (cn && UI.sheet) { UI.sheet.n = cn; rerender(); } },
     closeSheet: function () { UI.sheet = null; rerender(); },
     talk: function (d) { UI.sheet.talk = +d.v; rerender(); },
     rep: function (d) { UI.sheet.n = Math.max(0, (+UI.sheet.n || 0) + (+d.d)); rerender(); },
@@ -1532,6 +1562,13 @@
     batDone: function () { plog(today()).bat = true; save(); rerender(); },
     ladder: function (d) { if (!S.ladders) S.ladders = {}; S.ladders[d.k] = +d.v; if (!S.ladderLog) S.ladderLog = {}; var lg = S.ladderLog[d.k] = S.ladderLog[d.k] || []; if (lg.length && lg[lg.length - 1].d === today()) lg[lg.length - 1].v = +d.v; else lg.push({ d: today(), v: +d.v }); save(); rerender(); },
     histSess: function (d) { UI.histSess = d.v; rerender(); },
+    cntOpen: function (d) { UI.cnt = null; UI.csheet = { ex: d.ex, k: d.k, lab: d.lab, tg: d.tg, rest: d.rest, tot: d.tot, u: d.u }; keepAwake(true); rerender(); },
+    cntClose: function () { UI.csheet = null; UI.cnt = null; keepAwake(false); rerender(); },
+    cntLog: function () {
+      var c = UI.csheet, n = UI.cnt ? UI.cnt.n : 0; if (!n) return;
+      var l = plog(today()); l.ex = l.ex || {}; var e = l.ex[c.ex] = l.ex[c.ex] || {}; e.sets = e.sets || {}; (e.sets[c.k] = e.sets[c.k] || {}).r = n; (e.sets[c.k]).ok = false;
+      UI.csheet = null; UI.cnt = null; keepAwake(false); A.setTick({ ex: c.ex, k: c.k, rest: c.rest, tot: c.tot, u: c.u });
+    },
     setTick: function (d, force) {
       if (typeof force !== 'number') force = 0;
       var l = plog(today()); l.ex = l.ex || {}; var e = l.ex[d.ex] = l.ex[d.ex] || {}; e.sets = e.sets || {}; var c = e.sets[d.k] = e.sets[d.k] || {}; if (d.u) e.u = d.u;
@@ -1660,6 +1697,7 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     root = document.getElementById('app');
+    document.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-cnt]'); if (!b) return; e.preventDefault(); cntTap(+b.dataset.cnt); });
     document.addEventListener('click', function (e) {
       var el = e.target.closest('[data-a]'); if (!el) return;
       var fn = A[el.dataset.a]; if (fn) { e.preventDefault(); fn(el.dataset, el); }
