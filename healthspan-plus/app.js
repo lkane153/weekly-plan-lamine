@@ -1096,6 +1096,23 @@
       ] }
   ];
   function batDay(d) { d = d || today(); return Math.max(1, daysBetween(BAT_START, d) + 1); }
+  // Day 9 combines earlier drills with the course's own doses
+  (function () {
+    function src(id, pid) { var d = BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; return d.pos.filter(function (x) { return x.id === pid; })[0]; }
+    function mod(id, pid, o) { var b = src(id, pid), r = {}; Object.keys(b).forEach(function (k) { r[k] = b[k]; }); Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; }
+    BAT_DRILLS.splice(BAT_DRILLS.map(function (x) { return x.id; }).indexOf('lowerbody') + 1, 0, {
+      day: 9, id: 'combo9', pm: false, mins: [16], name: { en: 'Lower-Body Sequence: Days 4, 5 and 8', fr: 'Séquence bas du corps : jours 4, 5 et 8' },
+      why: { en: 'Rebuilds the foot–pelvis–rib line by running three earlier drills in order: fascia sliding frees the tissue, the unwind lift resets the pressure under the feet, then triple flexion and extension loads the new vertical line. It teaches the nervous system that the lower chain works as one continuous column.', fr: 'Reconstruit la ligne pied–bassin–côtes en enchaînant trois exercices déjà vus : le glissement fascial libère les tissus, le déroulé recale la pression sous les pieds, puis la triple flexion et extension met en charge la nouvelle ligne verticale. Le système nerveux apprend que la chaîne inférieure fonctionne comme une seule colonne.' },
+      cue: { en: 'Same cues as on Days 4, 5 and 8: tissue balls gripped, belly and lower back relaxed, tripods even on the wall, joints folding and extending together. Slow is the method.', fr: 'Mêmes consignes qu’aux jours 4, 5 et 8 : boules de mouchoir serrées, ventre et bas du dos relâchés, trépieds égaux contre le mur, articulations qui se plient et se tendent ensemble. La lenteur est la méthode.' },
+      pos: [
+        src('lowerfascia', 'ankleflex'),
+        src('lowerfascia', 'anklecirc'),
+        mod('lowerfascia', 'cycle1', { seg: [['Left leg', 'Jambe gauche', 60], ['Switch: right leg', 'Changez : jambe droite', 60]], en: ['3 · Single-leg cycling, 1 min each side', src('lowerfascia', 'cycle1').en[1]], fr: ['3 · Pédalage d’une jambe, 1 min par côté', src('lowerfascia', 'cycle1').fr[1]] }),
+        mod('lowerfascia', 'cycle2', { en: ['4 · Alternating cycling, 1 min, 2 sets', src('lowerfascia', 'cycle2').en[1]], fr: ['4 · Pédalage alterné, 1 min, 2 séries', src('lowerfascia', 'cycle2').fr[1]] }),
+        mod('unwind', 'unwind', { seg: [['Unwind lift: feet together, both tripods flat on the wall', 'Déroulé : pieds joints, les deux trépieds à plat contre le mur', 60], ['Check: big toes grounded, knees together, groin soft', 'Vérifiez : gros orteils ancrés, genoux serrés, aine relâchée', 60]], en: ['5 · Unwind lift, 2 min', 'Same wall position as Day 5, held for 2 minutes. Stay focused on the pressure under the feet: all six points even, groin relaxed.'], fr: ['5 · Déroulé, 2 min', 'Même position au mur qu’au jour 5, tenue 2 minutes. Restez concentré sur la pression sous les pieds : les six points égaux, aine relâchée.'] }),
+        mod('lowerbody', 'tflexext', { seg: [['Stand up. Heels together, toes out wide, knees and hips soft', 'Levez-vous. Talons joints, pointes ouvertes, genoux et hanches souples', 30], ['Triple flexion and extension: 8 slow reps. Fold together, push the floor away, spine unrolls last', 'Triple flexion et extension : 8 répétitions lentes. Pliez ensemble, poussez le sol, la colonne se déroule en dernier', 180]], en: ['6 · Triple flexion and extension, 8 reps', src('lowerbody', 'tflexext').en[1]], fr: ['6 · Triple flexion et extension, 8 répétitions', src('lowerbody', 'tflexext').fr[1]] })
+      ] });
+  })();
   function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (!x.extra && x.day <= n) cur = x; }); return cur; }
   function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
   function batCur() { return (UI.bt && UI.bt.drill && batById(UI.bt.drill)) || batDrill(today()); }
@@ -1242,8 +1259,8 @@
   }
   function batCnt(dr, bt) {
     var tl = bt.tl || batTL(dr, bt.mins), si = batSegIdx(tl, bt.total - bt.left), x = tl[si], lab = x && x.lab ? x.lab[0] : '';
-    if (!/\breps?\b/i.test(lab)) return '';
-    var m = lab.match(/(\d+)\s*(?:to|–|-)\s*(\d+)/) || lab.match(/(\d+)\s+(?:slow |controlled )?reps?/i), tg = m ? +(m[2] || m[1]) : 0;
+    if (!/\b(reps?|circles)\b/i.test(lab)) return '';
+    var m = lab.match(/(\d+)\s*(?:to|–|-)\s*(\d+)/) || lab.match(/(\d+)\s+(?:slow |controlled )?(?:reps?|circles)/i), tg = m ? +(m[2] || m[1]) : 0;
     return cntBox('bat:' + dr.id + ':' + si, tg);
   }
   function batSegLine(dr, tl, bt) {
