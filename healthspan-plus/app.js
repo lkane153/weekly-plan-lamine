@@ -1135,6 +1135,19 @@
       BAT_DRILLS.splice(BAT_DRILLS.indexOf(b) + 1, 0, { day: 12, id: 'combo12', pm: false, mins: b.mins, pos: b.pos, cue: b.cue,
         name: { en: 'Full Vertical Chain: Days 3, 5 and 8', fr: 'Chaîne verticale complète : jours 3, 5 et 8' },
         why: { en: 'Combines lower-body alignment with rib–pelvis linkage to build the first full vertical-axis chain: foot to pelvis to rib. Same drills and doses as Day 11; the aim now is to feel them as one connected line.', fr: 'Associe l’alignement du bas du corps au lien côtes–bassin pour construire la première chaîne complète de l’axe vertical : pied, bassin, côtes. Mêmes exercices et mêmes doses qu’au jour 11 ; le but est maintenant de les sentir comme une seule ligne.' } }); })();
+    (function () {
+      var b = BAT_DRILLS.filter(function (x) { return x.id === 'combo11'; })[0], af = src('lowerfascia', 'ankleflex'), ac = src('lowerfascia', 'anklecirc'), c2 = src('lowerfascia', 'cycle2');
+      function num(t, n) { return [String(n) + t[0].slice(1), t[1]]; }
+      BAT_DRILLS.splice(BAT_DRILLS.indexOf(BAT_DRILLS.filter(function (x) { return x.id === 'combo12'; })[0]) + 1, 0, {
+        day: 13, id: 'combo13', pm: false, mins: [19], name: { en: 'Axis Under Mild Tension: Days 3 and 4', fr: 'L’axe sous légère tension : jours 3 et 4' },
+        why: { en: 'Integrates the whole axis under mild tension: the breathing drills stabilise the rib–pelvis line, then fascia sliding makes the tissues glide and decompress while that line stays stable.', fr: 'Intègre tout l’axe sous légère tension : les exercices de respiration stabilisent la ligne côtes–bassin, puis le glissement fascial fait glisser et décompresser les tissus pendant que cette ligne reste stable.' },
+        cue: { en: 'Same cues as on Days 3 and 4: soft, slow exhales with the feet on the wall and a pillow between the knees; then tissue balls gripped, belly and lower back relaxed while the legs move.', fr: 'Mêmes consignes qu’aux jours 3 et 4 : expirations douces et lentes, pieds au mur et coussin entre les genoux ; puis boules de mouchoir serrées, ventre et bas du dos relâchés pendant que les jambes bougent.' },
+        pos: [b.pos[0], b.pos[1],
+          mod('lowerfascia', 'ankleflex', { seg: [['Fascia sliding: tissue ball under the toes, grip it, belly and lower back relaxed', 'Glissement fascial : boule de mouchoir sous les orteils, serrez-la, ventre et bas du dos relâchés', 30]].concat(af.seg), en: num(af.en, 3), fr: num(af.fr, 3) }),
+          mod('lowerfascia', 'anklecirc', { en: num(ac.en, 4), fr: num(ac.fr, 4) }),
+          mod('lowerfascia', 'cycle2', { en: num(c2.en, 5), fr: num(c2.fr, 5) })
+        ] });
+    })();
   })();
   function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (!x.extra && x.day <= n) cur = x; }); return cur; }
   function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
