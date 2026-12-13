@@ -1156,7 +1156,7 @@
   function batPmOn(d) { var b = (S.bat || {})[d] || {}; if (b.pmOn) return true; if (b.pmOff) return false; return batDrill(d).pm !== false; }
   // self-test days: repeat the Day 0 wall-leaning and belly rotation tests and compare
   // self-test dates sit between course days (6 Dec: rest and retest, then Day 8 on 7 Dec)
-  var BAT_TEST_DATES = ['2026-12-06'];
+  var BAT_TEST_DATES = ['2026-12-06', '2026-12-13'];
   function batIsTest(d) { return BAT_TEST_DATES.indexOf(d || today()) >= 0; }
   function testCard(td) {
     var b = batLog(td), r = b.test;
