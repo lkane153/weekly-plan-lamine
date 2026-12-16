@@ -1,6 +1,6 @@
 // Offline cache. Bump VERSION on each release so phones pick up the new files.
-var VERSION = 'hsp-v1.4.59';
-var FILES = ['./', 'index.html', 'content.js?v=p1.4.59', 'foods.js?v=p1.4.59', 'plan.js?v=p1.4.59', 'app.js?v=p1.4.59', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+var VERSION = 'hsp-v1.4.60';
+var FILES = ['./', 'index.html', 'content.js?v=p1.4.60', 'foods.js?v=p1.4.60', 'plan.js?v=p1.4.60', 'app.js?v=p1.4.60', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
 });
