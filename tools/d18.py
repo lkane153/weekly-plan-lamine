@@ -30,15 +30,19 @@ def front(frames, dur, extra=''):
     return s + extra
 from figs import pose
 def side_setup(text, dur=7):
-    WX = 68
+    WX = 66
     def J(lean, hx):
-        return pose(hip=(hx, 70), torso=-lean * 0.3, thigh=lean, shin=lean, foot=90 + lean, ua=lean * 0.3, fa=lean * 0.3)
-    fr = [(0, J(0, 86)), (0.25, J(0, 86)), (0.55, J(21, 68)), (0.85, J(21, 68)), (1, J(0, 86))]
+        return pose(hip=(hx, 70), torso=-lean, thigh=lean, shin=lean, foot=90 + lean, ua=lean + 30, fa=lean + 120)
+    import math
+    A = 86; hl = A - 50 * math.sin(math.radians(12))
+    fr = [(0, J(0, A)), (0.25, J(0, A)), (0.55, J(12, hl)), (0.85, J(12, hl)), (1, J(0, A))]
     kt = ';'.join('%.2f' % f[0] for f in fr)
     out = floor() + wall(WX - 4, 16)
     def path(keys, col):
         V = [d([f[1][k] for k in keys]) for f in fr]
         return f'<path d="{V[0]}" fill="none" stroke="{col}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">{anim("d", V, dur, kt)}</path>'
+    BK = [d([add(f[1]['hip'], (-6, 2)), add(f[1]['neck'], (-6, -2))]) for f in fr]
+    out += f'<path d="{BK[0]}" stroke="#D3D1C7" stroke-width="11" stroke-linecap="round" opacity="0.6">{anim("d", BK, dur, kt)}</path>'
     out += path(['hip', 'knee', 'ankle', 'toe'], INK) + path(['hip', 'neck'], INK) + path(['sh', 'elbow', 'hand'], INK)
     cx = [f'{f[1]["head"][0]:.1f}' for f in fr]; cy = [f'{f[1]["head"][1]:.1f}' for f in fr]
     out += f'<circle r="{L["head"]}" cx="{cx[0]}" cy="{cy[0]}" fill="#fff" stroke="{INK}" stroke-width="3">{anim("cx", cx, dur, kt)}{anim("cy", cy, dur, kt)}</circle>'
@@ -57,9 +61,14 @@ OUT['bat:earline'] = figure(side_setup('feet together, heels 1 foot out, lean ba
 f2 = [(0, DOWN_R, DOWN_L, None, None), (0.15, OUTR, OUTL, 180, 180), (0.35, REACHR, REACHL, 130, 0), (0.5, OUTR, OUTL, 180, 180), (0.7, REACHR, REACHL, 0, 230), (0.85, OUTR, OUTL, 180, 180), (1, DOWN_R, DOWN_L, None, None)]
 OUT['bat:armrot'] = figure(side_setup('same set-up: low back on the wall'), front(f2, 8) + cap('one arm turns out, the other in', 75), 'arm reach, rotation focus')
 # 3 draw the bow: push one arm out, draw the other elbow sideways, open the hands, then the other side
-BOWL_R, BOWL_L = (-100, 62), (92, 90)     # draw with right, push with left (screen right)
-BOWR_R, BOWR_L = (-92, -90), (100, -62)
-f3 = [(0, DOWN_R, DOWN_L, None, None), (0.2, BOWL_R, BOWL_L, None, 180), (0.35, BOWL_R, BOWL_L, 180, 180), (0.5, DOWN_R, DOWN_L, None, None), (0.7, BOWR_R, BOWR_L, 180, None), (0.85, BOWR_R, BOWR_L, 180, 180), (1, DOWN_R, DOWN_L, None, None)]
-OUT['bat:drawbow'] = figure(side_setup('set-up: low back stays on the wall'), front(f3, 9) + cap('push one arm, draw the other elbow wide', 75), 'draw the bow')
+CROSS_R, CROSS_L = (-35, 95), (35, -95)
+PUSH_L, DRAW_R = (90, 90), (-100, 55)      # push with the left arm (screen right), draw the right elbow out sideways
+PUSH_R, DRAW_L = (-90, -90), (100, -55)
+OPEN_R, OPEN_L = (-88, -92), (88, 92)
+f3 = [(0, DOWN_R, DOWN_L, None, None), (0.08, CROSS_R, CROSS_L, None, None), (0.2, DRAW_R, PUSH_L, None, 180), (0.3, DRAW_R, PUSH_L, None, 180),
+      (0.38, OPEN_R, OPEN_L, 180, 180), (0.46, DOWN_R, DOWN_L, None, None),
+      (0.54, CROSS_R, CROSS_L, None, None), (0.66, PUSH_R, DRAW_L, 180, None), (0.76, PUSH_R, DRAW_L, 180, None),
+      (0.84, OPEN_R, OPEN_L, 180, 180), (0.92, DOWN_R, DOWN_L, None, None), (1, DOWN_R, DOWN_L, None, None)]
+OUT['bat:drawbow'] = figure(side_setup('set-up: low back stays on the wall'), front(f3, 12) + cap('cross, push, draw the elbow, open, sweep', 75), 'draw the bow')
 json.dump(OUT, open('/tmp/batfig/d18.json', 'w'))
 open('/tmp/batfig/d18.html', 'w').write('<html><body style="width:420px;background:#fff">' + ''.join(OUT.values()) + '</body></html>')
