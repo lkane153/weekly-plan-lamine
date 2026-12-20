@@ -1210,6 +1210,27 @@
           M(P(sa, 'drawbow'), { seg: [['Draw the bow: cross the forearms at the chest, push one arm out with the palm up, draw the other elbow sideways, open both hands, sweep down. Alternate sides', 'Tir à l’arc : croisez les avant-bras devant la poitrine, poussez un bras paume dressée, tirez l’autre coude sur le côté, ouvrez les mains, ramenez vers le bas. Alternez les côtés', 45], ['Other side. Low back stays on the wall, only the chest turns', 'Autre côté. Le bas du dos reste au mur, seule la poitrine tourne', 45]], en: ['9 · Wall-back draw the bow, 1 min 30', P(sa, 'drawbow').en[1]], fr: ['9 · Tir à l’arc dos au mur, 1 min 30', P(sa, 'drawbow').fr[1]] })
         ] });
     })();
+    (function () {
+      function D(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
+      function P(d, id) { return d.pos.filter(function (x) { return x.id === id; })[0]; }
+      function M(b, o) { var r = {}; Object.keys(b).forEach(function (k) { r[k] = b[k]; }); Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; }
+      function N(p, n, en, fr) { return { en: [n + ' · ' + en, p.en[1]], fr: [n + ' · ' + fr, p.fr[1]] }; }
+      var lb = D('lowerbody'), cp = D('chestpelvis'), sa = D('shoulderarm');
+      function X(d, id, n, en, fr, seg) { var p = P(d, id), o = N(p, n, en, fr); if (seg) o.seg = seg; return M(p, o); }
+      BAT_DRILLS.splice(BAT_DRILLS.indexOf(D('combo19')) + 1, 0, {
+        day: 20, id: 'combo20', pm: false, mins: [20], name: { en: 'Three Axes, One Body: Days 3, 8 and 18', fr: 'Trois axes, un seul corps : jours 3, 8 et 18' },
+        why: { en: 'The full axis alignment complex: the vertical axis from the feet up (Day 8), the rib–pelvis link that holds it (Day 3), then the horizontal axis of the shoulders and arms on the wall (Day 18). Three axes trained as one body.', fr: 'Le complexe complet d’alignement des axes : l’axe vertical depuis les pieds (jour 8), le lien côtes–bassin qui le tient (jour 3), puis l’axe horizontal des épaules et des bras au mur (jour 18). Trois axes travaillés comme un seul corps.' },
+        cue: { en: 'Same cues as Days 3, 8 and 18: joints fold and extend together, slow is the point; on your back with feet on the wall, soft exhales; back on the wall with no gap, weight centred, elbows soft, shoulders down.', fr: 'Mêmes consignes qu’aux jours 3, 8 et 18 : les articulations plient et se tendent ensemble, la lenteur compte ; sur le dos, pieds au mur, expirations douces ; dos au mur sans espace, poids centré, coudes souples, épaules basses.' },
+        pos: [
+          X(lb, 'tflex', 1, 'Triple flexion phase, 8 reps', 'Phase de triple flexion, 8 répétitions', [['Set up: stand with heels together, toes turned out wide. Rise onto the balls of the feet, then lower the heels with knees and hips soft. Arms hang relaxed', 'Mise en place : debout, talons joints, pointes bien ouvertes. Montez sur la plante des pieds, puis reposez les talons, genoux et hanches souples. Bras relâchés', 30], ['Triple flexion: 8 slow reps. Curl the spine, fold ankles, knees and hips together until one joint stops, hold the shins and roll back, or skip the roll', 'Triple flexion : 8 répétitions lentes. Enroulez la colonne, pliez chevilles, genoux et hanches ensemble jusqu’à ce qu’une articulation s’arrête, tenez les tibias et roulez en arrière, ou passez la roulade', 150]]),
+          X(lb, 'tflexext', 2, 'Triple flexion and extension, 8 reps', 'Triple flexion et extension, 8 répétitions', [['Triple flexion and extension: 8 slow reps. Fold to your real bottom, push the floor away, spine unrolls last', 'Triple flexion et extension : 8 répétitions lentes. Descendez jusqu’à votre vrai point bas, poussez le sol, la colonne se déroule en dernier', 150]]),
+          X(cp, 'pelvlift', 3, 'Integrated pelvic lift breathing, 20 breaths', 'Respiration avec remontée du bassin, 20 respirations', [['Set up: lie on your back facing the wall, feet flat on it, hips and knees at 90 degrees. Towel under the hips if needed, pillow lightly squeezed between the knees, fingertips on the lower belly. Eyes closed, mouth soft', 'Mise en place : allongé sur le dos face au mur, pieds à plat dessus, hanches et genoux à 90 degrés. Serviette sous les hanches si besoin, coussin légèrement serré entre les genoux, bout des doigts sur le bas du ventre. Yeux fermés, bouche détendue', 30], ['Integrated pelvic lift breathing: 20 breaths. Long soft exhale, pelvic floor lifts, belly flattens, then let the air in', 'Respiration avec remontée du bassin : 20 respirations. Longue expiration douce, le plancher pelvien remonte, le ventre s’aplatit, puis laissez l’air entrer', 210]]),
+          X(cp, 'recoil', 4, 'Diaphragm–pelvic elastic recoil, 20 breaths', 'Rebond élastique diaphragme–bassin, 20 respirations', [['Diaphragm–pelvic elastic recoil: 20 breaths. Exhale fully, pinch the nose, pull in against the seal, hold 3 seconds, let go', 'Rebond élastique diaphragme–bassin : 20 respirations. Expirez tout, pincez le nez, inspirez contre la fermeture, tenez 3 secondes, relâchez', 210]]),
+          X(sa, 'earline', 5, 'Wall-back parallel arm reach (ear line), 2 min', 'Bras parallèles dos au mur (ligne de l’oreille), 2 min', [['Stand up. ' + P(sa, 'earline').seg[0][0].replace('Set up: back', 'Back'), 'Relevez-vous. ' + P(sa, 'earline').seg[0][1].replace('Mise en place : dos', 'Dos'), 30], P(sa, 'earline').seg[1], P(sa, 'earline').seg[2]]),
+          X(sa, 'armrot', 6, 'Parallel arm reach, rotation focus, 2 min', 'Bras parallèles, accent sur la rotation, 2 min'),
+          X(sa, 'drawbow', 7, 'Wall-back draw the bow (Baduanjin #2), 2 min', 'Tir à l’arc dos au mur (Baduanjin n° 2), 2 min')
+        ] });
+    })();
   })();
   function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (!x.extra && x.day <= n && x.day >= cur.day) cur = x; }); return cur; }
   function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
@@ -1218,7 +1239,7 @@
   function batPmOn(d) { var b = (S.bat || {})[d] || {}; if (b.pmOn) return true; if (b.pmOff) return false; return batDrill(d).pm !== false; }
   // self-test days: repeat the Day 0 wall-leaning and belly rotation tests and compare
   // self-test dates sit between course days (6 Dec: rest and retest, then Day 8 on 7 Dec)
-  var BAT_TEST_DATES = ['2026-12-06', '2026-12-13'];
+  var BAT_TEST_DATES = ['2026-12-06', '2026-12-13', '2026-12-20'];
   function batIsTest(d) { return BAT_TEST_DATES.indexOf(d || today()) >= 0; }
   function testCard(td) {
     var b = batLog(td), r = b.test;
