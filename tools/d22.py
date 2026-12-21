@@ -21,17 +21,24 @@ def leg(cx, ang, lift, col):
 LX, RX = 50, 100
 # viewer looks from behind: the person's left foot is on the left. Left heel leans in (outer = left edge lifts), right heel leans out (inner = left edge lifts)
 before = leg(LX, 10, 0, HL) + leg(RX, 10, 0, HL)
-after = leg(LX, 0, 4, INK) + leg(RX, 0, 4, INK)
-book = lambda x: f'<rect x="{x:.1f}" y="{G - 4}" width="9" height="4" rx="1" fill="{PROP}"/>'
-books = book(LX - 9) + book(RX - 9)
+def onboard(cx):
+    a = math.degrees(math.atan2(6, 20)); bc = (cx, G - 5.5)
+    pts = [rot(p, bc, a) for p in [(cx - 8, bc[1]), (cx + 8, bc[1]), (cx + 6, bc[1] - 11), (cx - 6, bc[1] - 11)]]
+    top = rot((cx, bc[1] - 11), bc, a); knee = (top[0], top[1] - 52)
+    poly = ' '.join(f'{x:.1f},{y:.1f}' for x, y in pts)
+    return (f'<polygon points="{poly}" fill="none" stroke="{INK}" stroke-width="2.4" stroke-linejoin="round"/>'
+            f'<line x1="{top[0]:.1f}" y1="{top[1]:.1f}" x2="{knee[0]:.1f}" y2="{knee[1]:.1f}" stroke="{INK}" stroke-width="3" stroke-linecap="round"/>')
+after = onboard(LX) + onboard(RX)
+book = lambda x: f'<circle cx="{x + 1:.1f}" cy="{G - 3}" r="3" fill="#5F5E5A"/><line x1="{x - 2:.1f}" y1="{G - 7.5}" x2="{x + 20:.1f}" y2="{G - 1}" stroke="{PROP}" stroke-width="3" stroke-linecap="round"/>'
+books = book(LX - 10) + book(RX - 10)
 lab = f'<text x="{LX}" y="{G + 8}" text-anchor="middle" font-size="7" fill="{INK}">L · outer</text><text x="{RX}" y="{G + 8}" text-anchor="middle" font-size="7" fill="{INK}">R · inner</text>'
 kt = [0, .3, .45, .6, .9, 1]
-A = floor() + morph([before, before, before, after, after, before], kt, 7) + fade([books], kt, 7, [[0, 0, 1, 1, 1, 0]]) + lab + cap('from behind: book under the lifted half', 75)
+A = floor() + morph([before, before, before, after, after, before], kt, 7) + fade([books], kt, 7, [[0, 0, 1, 1, 1, 0]]) + lab + cap('from behind: bar under the lifted edge', 75)
 H = ('leg',)
 up = stand(thigh=0, shin=0, foot=90, ua=5, fa=5, hl=H); soft = stand(thigh=6, shin=-6, foot=90, ua=5, fa=5, hl=H)
 curl = stand(torso=35, thigh=8, shin=-8, foot=90, ua=20, fa=10, hl=H); fold = stand(torso=65, thigh=65, shin=-30, foot=90, ua=15, fa=5, hl=H)
-sb = f'<rect x="64" y="{G - 1}" width="9" height="3" rx="1" fill="{PROP}"/><rect x="76" y="{G - 1}" width="7" height="3" rx="1" fill="{PROP}"/>'
-B = floor() + sb + morph([draw(j) for j in (soft, curl, fold, fold, soft, up, soft)], [0, .18, .38, .5, .72, .86, 1], 7) + cap('feet level, sink, push the floor away', 75)
+sb = f'<rect x="58" y="{G - 2}" width="30" height="3" rx="1" fill="{PROP}"/>'
+B = floor() + sb + morph([draw(j) for j in (soft, curl, fold, fold, soft, up, soft)], [0, .18, .38, .5, .72, .86, 1], 7) + cap('sink, push the floor away', 75)
 OUT = {'bat:tripod': figure(A, B, 'tripod rebalancing on books')}
 json.dump(OUT, open('/tmp/batfig/d22.json', 'w'))
 open('/tmp/batfig/d22.html', 'w').write('<html><body style="width:420px;background:#fff">' + OUT['bat:tripod'] + '</body></html>')
