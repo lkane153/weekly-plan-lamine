@@ -1266,6 +1266,30 @@
         g(dr, 'cue'); ['fig', 'seg', 'en', 'fr'].forEach(function (k) { g(tp, k); });
       })();
     })();
+    (function () {
+      function D(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
+      function P(d, id) { return d.pos.filter(function (x) { return x.id === id; })[0]; }
+      function C(b, o) { var r = {}; ['id', 'fig', 'sides', 'seg', 'en', 'fr', 'setup'].forEach(function (k) { if (b[k] !== undefined) r[k] = b[k]; }); Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; }
+      var uw = P(D('unwind'), 'unwind'), pa = P(D('pelvaxis'), 'pelvaxis'), c20 = D('combo20'), tr = D('tripod'), tp = P(tr, 'tripod');
+      var tp4 = { id: 'tripod', sides: 0 };
+      ['fig', 'seg'].forEach(function (k) { Object.defineProperty(tp4, k, { enumerable: true, get: function () { return tp[k]; } }); });
+      ['en', 'fr'].forEach(function (k) { Object.defineProperty(tp4, k, { enumerable: true, get: function () { return [tp[k][0].replace(/^3 · /, '5 · '), tp[k][1]]; } }); });
+      var d23 = {
+        day: 23, id: 'combo23', pm: false, mins: [18], name: { en: 'Install the Full-System Pattern: Days 5, 6, 8 and 22', fr: 'Installer le schéma complet : jours 5, 6, 8 et 22' },
+        why: { en: 'The complete vertical axis plan in one sequence: the unwind lift sets even pressure under the feet, pelvic axis isolation frees rotation at the hip, triple flexion and extension links ankle, knee and hip, and tripod rebalancing loads that axis from the heels up.', fr: 'Le plan complet de l’axe vertical en une séquence : le déroulé pose une pression égale sous les pieds, l’isolation de l’axe du bassin libère la rotation à la hanche, la triple flexion et extension relie cheville, genou et hanche, et le rééquilibrage du trépied charge cet axe depuis les talons.' },
+        cue: { en: 'Unwind lift: feel the fascia of the toes spread outward with each body breath. Pelvic axis: small slow rotations from the hip, big-toe ball anchored. Standing: joints fold and extend together. Tripod: pick BlackBoards or books below before you start.', fr: 'Déroulé : sentez le fascia des orteils s’étirer vers l’extérieur à chaque respiration. Axe du bassin : petites rotations lentes depuis la hanche, boule du gros orteil ancrée. Debout : les articulations plient et se tendent ensemble. Trépied : choisissez BlackBoards ou livres ci-dessous avant de commencer.' },
+        pos: [
+          C(uw, { seg: [[uw.seg[0][0], uw.seg[0][1], 30], ['Unwind lift: with each body breath, feel the fascia of the toes spread outward. Six points even on the wall, groin soft', 'Déroulé : à chaque respiration, sentez le fascia des orteils s’étirer vers l’extérieur. Six points égaux contre le mur, aine relâchée', 210]],
+            en: ['1 · Lower-body unwind lift, 4 min', 'Same set-up as Day 5. This time, focus on sensing the fascia of the toes extending outward with each cycle of body breathing, all six points of the feet pressing evenly.'], fr: ['1 · Déroulé du bas du corps, 4 min', 'Même mise en place qu’au jour 5. Cette fois, concentrez-vous sur le fascia des orteils qui s’étire vers l’extérieur à chaque cycle de respiration, les six points des pieds appuyés de façon égale.'] }),
+          C(pa, { seg: [['Stay on your back. ' + pa.seg[0][0].replace('Set up: lie on your back, f', 'F'), 'Restez sur le dos. ' + pa.seg[0][1].replace('Mise en place : allongé sur le dos, p', 'P'), 30], pa.seg[1], pa.seg[2]],
+            en: ['2 · Pelvic axis isolation, 20 reps each side', 'One leg at a time. Small, slow rotations from the hip, the big-toe ball anchored and the knee simply following.'], fr: ['2 · Isolation de l’axe du bassin, 20 répétitions par côté', 'Une jambe à la fois. Petites rotations lentes depuis la hanche, la boule du gros orteil ancrée et le genou qui suit simplement.'] }),
+          C(P(c20, 'tflex'), { seg: [['Stand up. ' + P(c20, 'tflex').seg[0][0].replace('Set up: stand', 'Stand'), 'Relevez-vous. ' + P(c20, 'tflex').seg[0][1].replace('Mise en place : debout', 'Debout'), 30], P(c20, 'tflex').seg[1]],
+            en: ['3 · Triple flexion phase, 8 reps', P(c20, 'tflex').en[1]], fr: ['3 · Phase de triple flexion, 8 répétitions', P(c20, 'tflex').fr[1]] }),
+          C(P(c20, 'tflexext'), { en: ['4 · Triple flexion and extension, 8 reps', P(c20, 'tflexext').en[1]], fr: ['4 · Triple flexion et extension, 8 répétitions', P(c20, 'tflexext').fr[1]] }),
+          tp4
+        ] };
+      BAT_DRILLS.splice(BAT_DRILLS.indexOf(tr) + 1, 0, d23);
+    })();
   })();
   function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (!x.extra && x.day <= n && x.day >= cur.day) cur = x; }); return cur; }
   function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
@@ -1315,7 +1339,7 @@
     var run = UI.bt && UI.bt.left != null, fixed = dr.pos.every(function (p) { return p.seg; });
     var h = '<main class="screen">' + (bt.slot === 'lib' ? backLink('batlib', t('batLibTitle')) : backLink('today', t('tabToday'))) + '<div class="sesshead"><div class="small">' + esc(bt.slot === 'lib' ? t('batLibDay', { n: dr.day }) : t('batDayLab', { n: batDay(td) }) + ' · ' + (bt.slot === 'pm' ? t('batPm') : t('batAm'))) + '</div><h1>' + esc(dr.name[L()]) + '</h1><p class="small">' + esc(dr.why[L()]) + '</p></div>';
     h += (dr.id === 'bodybreath' ? batFig() : '') + '<div class="note small">' + esc(dr.cue[L()]) + '</div>';
-    if (dr.id === 'tripod' && !run) h += '<div class="opts">' + [['boards', t('batPropBoards')], ['books', t('batPropBooks')]].map(function (o) { return opt(o[1], (S.batProp === 'books' ? 'books' : 'boards') === o[0], false, 'batProp', 'data-v="' + o[0] + '"'); }).join('') + '</div>';
+    if ((dr.id === 'tripod' || dr.id === 'combo23') && !run) h += '<div class="opts">' + [['boards', t('batPropBoards')], ['books', t('batPropBooks')]].map(function (o) { return opt(o[1], (S.batProp === 'books' ? 'books' : 'boards') === o[0], false, 'batProp', 'data-v="' + o[0] + '"'); }).join('') + '</div>';
     if (!run) h += fixed ? '<p class="small strong">' + esc(t('batFixed', { m: Math.round(batTotal(dr, bt.mins) / 60) })) + '</p>' : '<div class="opts">' + (dr.mins || [5, 10]).map(function (m) { return opt(m + ' min', bt.mins === m, false, 'batMins', 'data-v="' + m + '"'); }).join('') + '</div>';
     else h += '<div class="tclock" id="batclock">' + Math.floor(bt.left / 60) + ':' + pad(bt.left % 60) + '</div><div class="tnext" id="batseg">' + batSegLine(dr, bt.tl || batTL(dr, bt.mins), bt) + '</div>' + batCnt(dr, bt);
     h += '<button class="opt wide' + (S.voiceOff ? '' : ' on') + '" aria-pressed="' + !S.voiceOff + '" data-a="voiceTog">' + esc(t(S.voiceOff ? 'voiceOff' : 'voiceOn')) + '</button>';
