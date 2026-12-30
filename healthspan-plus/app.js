@@ -1381,7 +1381,7 @@
   function batPmOn(d) { var b = (S.bat || {})[d] || {}; if (b.pmOn) return true; if (b.pmOff) return false; return batDrill(d).pm !== false; }
   // self-test days: repeat the Day 0 wall-leaning and belly rotation tests and compare
   // self-test dates sit between course days (6 Dec: rest and retest, then Day 8 on 7 Dec)
-  var BAT_TEST_DATES = ['2026-12-06', '2026-12-13', '2026-12-20'];
+  var BAT_TEST_DATES = ['2026-12-06', '2026-12-13', '2026-12-20', '2026-12-27'];
   function batIsTest(d) { return BAT_TEST_DATES.indexOf(d || today()) >= 0; }
   function testCard(td) {
     var b = batLog(td), r = b.test;
@@ -1437,7 +1437,7 @@
   }
   function viewBatLib() {
     var n = batDay(today()), cur = batDrill(today());
-    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('batLibTitle')) + '</h1><p class="small muted">' + esc(t('batLibIntro')) + '</p>';
+    var h = '<main class="screen">' + backLink('today', t('tabToday')) + '<h1>' + esc(t('batLibTitle')) + '</h1><p class="small muted">' + esc(t('batLibIntro')) + '</p><section class="card"><div class="strong">' + esc(t('btLibTestT')) + '</div><p class="small muted">' + esc(t('btLibTestD')) + '</p><button class="pill" data-a="go" data-to="battest">▶ ' + esc(t('btOpen')) + '</button></section>';
     BAT_DRILLS.filter(function (x) { return x.day <= n; }).forEach(function (dr) {
       var done = Object.keys(S.bat || {}).reduce(function (s, d) { var b = S.bat[d]; return s + ((b.lib || {})[dr.id] || 0) + (batDrill(d).id === dr.id ? (b.am ? 1 : 0) + (b.pm ? 1 : 0) : 0); }, 0);
       h += '<section class="card"><div class="row"><span class="small muted">' + esc(dr.extra ? t('batLibExtra') : t('batLibDay', { n: dr.day })) + '</span>' + (dr === cur ? '<span class="small accent strong">' + esc(t('batLibToday')) + '</span>' : '') + '</div><div class="strong">' + esc(dr.name[L()]) + '</div><p class="small">' + esc(dr.why[L()]) + '</p>' +
