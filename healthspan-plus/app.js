@@ -1331,6 +1331,12 @@
           X(sa, 'drawbow', 9, ['Wall-back draw the bow, 1:30'], ['Tir à l’arc dos au mur, 1 min 30'], [[0, 15], [1, 30], [2, 30], [3, 30]])
         ] });
     })();
+    (function () {
+      var c25 = BAT_DRILLS.filter(function (x) { return x.id === 'combo25'; })[0];
+      BAT_DRILLS.splice(BAT_DRILLS.indexOf(c25) + 1, 0, { day: 26, id: 'combo26', pm: false, mins: c25.mins, pos: c25.pos, cue: c25.cue,
+        name: { en: 'What Is Structural Misalignment? Horizontal Axis Plan (Repeat)', fr: 'Qu’est-ce qu’un désalignement structurel ? Plan de l’axe horizontal (répétition)' },
+        why: { en: 'Day 25 repeated: the same horizontal axis plan, so arms, ribs and shoulder blades learn the new pattern through repetition.', fr: 'Le jour 25 répété : le même plan de l’axe horizontal, pour que bras, côtes et omoplates apprennent le nouveau schéma par la répétition.' } });
+    })();
   })();
   function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (!x.extra && x.day <= n && x.day >= cur.day) cur = x; }); return cur; }
   function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
