@@ -1337,6 +1337,14 @@
         name: { en: 'What Is Structural Misalignment? Horizontal Axis Plan (Repeat)', fr: 'Qu’est-ce qu’un désalignement structurel ? Plan de l’axe horizontal (répétition)' },
         why: { en: 'Day 25 repeated: the same horizontal axis plan, so arms, ribs and shoulder blades learn the new pattern through repetition.', fr: 'Le jour 25 répété : le même plan de l’axe horizontal, pour que bras, côtes et omoplates apprennent le nouveau schéma par la répétition.' } });
     })();
+    (function () {
+      function D(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
+      var d23 = D('combo23'), d24 = D('combo24');
+      d23.pos = [d23.pos[0], d23.pos[1], d24.pos[2]]; d23.mins = [11];
+      d23.name = { en: 'Install the Full-System Pattern: Days 5, 6 and 8', fr: 'Installer le schéma complet : jours 5, 6 et 8' };
+      d23.why = { en: 'The complete vertical axis plan in one sequence: the unwind lift sets even pressure under the feet, pelvic axis isolation frees rotation at the hip, then full squats link ankle, knee and hip folding and extending together.', fr: 'Le plan complet de l’axe vertical en une séquence : le déroulé pose une pression égale sous les pieds, l’isolation de l’axe du bassin libère la rotation à la hanche, puis les squats complets relient cheville, genou et hanche qui plient et se tendent ensemble.' };
+      d23.cue = { en: 'Unwind lift: feel the fascia of the toes spread outward with each body breath. Pelvic axis: small slow rotations from the hip, big-toe ball anchored. Squats: go down only until you feel a restriction, pause, rise slowly and let the spine lengthen.', fr: 'Déroulé : sentez le fascia des orteils s’étirer vers l’extérieur à chaque respiration. Axe du bassin : petites rotations lentes depuis la hanche, boule du gros orteil ancrée. Squats : descendez seulement jusqu’à la première restriction, marquez une pause, remontez lentement et laissez la colonne s’allonger.' };
+    })();
   })();
   function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (!x.extra && x.day <= n && x.day >= cur.day) cur = x; }); return cur; }
   function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
@@ -1386,7 +1394,7 @@
     var run = UI.bt && UI.bt.left != null, fixed = dr.pos.every(function (p) { return p.seg; });
     var h = '<main class="screen">' + (bt.slot === 'lib' ? backLink('batlib', t('batLibTitle')) : backLink('today', t('tabToday'))) + '<div class="sesshead"><div class="small">' + esc(bt.slot === 'lib' ? t('batLibDay', { n: dr.day }) : t('batDayLab', { n: batDay(td) }) + ' · ' + (bt.slot === 'pm' ? t('batPm') : t('batAm'))) + '</div><h1>' + esc(dr.name[L()]) + '</h1><p class="small">' + esc(dr.why[L()]) + '</p></div>';
     h += (dr.id === 'bodybreath' ? batFig() : '') + '<div class="note small">' + esc(dr.cue[L()]) + '</div>';
-    if ((dr.id === 'tripod' || dr.id === 'combo23') && !run) h += '<div class="opts">' + [['boards', t('batPropBoards')], ['books', t('batPropBooks')]].map(function (o) { return opt(o[1], (S.batProp === 'books' ? 'books' : 'boards') === o[0], false, 'batProp', 'data-v="' + o[0] + '"'); }).join('') + '</div>';
+    if (dr.id === 'tripod' && !run) h += '<div class="opts">' + [['boards', t('batPropBoards')], ['books', t('batPropBooks')]].map(function (o) { return opt(o[1], (S.batProp === 'books' ? 'books' : 'boards') === o[0], false, 'batProp', 'data-v="' + o[0] + '"'); }).join('') + '</div>';
     if (!run) h += fixed ? '<p class="small strong">' + esc(t('batFixed', { m: Math.round(batTotal(dr, bt.mins) / 60) })) + '</p>' : '<div class="opts">' + (dr.mins || [5, 10]).map(function (m) { return opt(m + ' min', bt.mins === m, false, 'batMins', 'data-v="' + m + '"'); }).join('') + '</div>';
     else h += '<div class="tclock" id="batclock">' + Math.floor(bt.left / 60) + ':' + pad(bt.left % 60) + '</div><div class="tnext" id="batseg">' + batSegLine(dr, bt.tl || batTL(dr, bt.mins), bt) + '</div>' + batCnt(dr, bt);
     h += '<button class="opt wide' + (S.voiceOff ? '' : ' on') + '" aria-pressed="' + !S.voiceOff + '" data-a="voiceTog">' + esc(t(S.voiceOff ? 'voiceOff' : 'voiceOn')) + '</button>';
