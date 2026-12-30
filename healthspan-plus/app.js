@@ -1345,6 +1345,34 @@
       d23.why = { en: 'The complete vertical axis plan in one sequence: the unwind lift sets even pressure under the feet, pelvic axis isolation frees rotation at the hip, then full squats link ankle, knee and hip folding and extending together.', fr: 'Le plan complet de l’axe vertical en une séquence : le déroulé pose une pression égale sous les pieds, l’isolation de l’axe du bassin libère la rotation à la hanche, puis les squats complets relient cheville, genou et hanche qui plient et se tendent ensemble.' };
       d23.cue = { en: 'Unwind lift: feel the fascia of the toes spread outward with each body breath. Pelvic axis: small slow rotations from the hip, big-toe ball anchored. Squats: go down only until you feel a restriction, pause, rise slowly and let the spine lengthen.', fr: 'Déroulé : sentez le fascia des orteils s’étirer vers l’extérieur à chaque respiration. Axe du bassin : petites rotations lentes depuis la hanche, boule du gros orteil ancrée. Squats : descendez seulement jusqu’à la première restriction, marquez une pause, remontez lentement et laissez la colonne s’allonger.' };
     })();
+    (function () {
+      function D(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
+      function P(d, id) { return d.pos.filter(function (x) { return x.id === id; })[0]; }
+      function X(b, n, en, fr, spec) {
+        var seg = spec ? spec.map(function (x) { return typeof x[0] === 'number' ? [b.seg[x[0]][0], b.seg[x[0]][1], x[1]] : x; }) : b.seg;
+        return { id: b.id, fig: b.fig, sides: b.sides, seg: seg, en: [n + ' · ' + en, b.en[1]], fr: [n + ' · ' + fr, b.fr[1]] };
+      }
+      var lf = D('lowerfascia'), tp = P(D('tripod'), 'tripod'), ar = D('armrelease'), ro = D('ribopen'), sa = D('shoulderarm'), sq = D('combo24').pos[2];
+      var t8 = { id: 'tripod', sides: 0 };
+      Object.defineProperty(t8, 'fig', { enumerable: true, get: function () { return tp.fig; } });
+      Object.defineProperty(t8, 'seg', { enumerable: true, get: function () { var g = tp.seg; return [g[0], g[1], [g[2][0].replace('16 slow reps', '8 slow reps'), g[2][1].replace('16 répétitions', '8 répétitions'), 120]]; } });
+      ['en', 'fr'].forEach(function (k) { Object.defineProperty(t8, k, { enumerable: true, get: function () { return [tp[k][0].replace(/^3 · /, '4 · ').replace('16', '8'), tp[k][1]]; } }); });
+      var c27 = {
+        day: 27, id: 'combo27', pm: false, mins: [20], name: { en: 'Input Determines Output: Final Three-Axis Complex', fr: 'L’entrée détermine la sortie : complexe final des trois axes' },
+        why: { en: 'The final three-axis complex: free the lower-body fascia, rebuild the vertical axis from the feet up, then release the arms, re-open the ribs and train the shoulders on the wall. What you put in, how you move and breathe, decides what your body gives back.', fr: 'Le complexe final des trois axes : libérer le fascia du bas du corps, reconstruire l’axe vertical depuis les pieds, puis relâcher les bras, rouvrir les côtes et travailler les épaules au mur. Ce que vous y mettez, votre façon de bouger et de respirer, décide de ce que le corps vous rend.' },
+        cue: { en: 'Two fascia movements on your back, then standing squats and tripod rebalancing (pick BlackBoards or books below), then arms, ribs and wall work. Coordinate every movement with your body breathing and let the spine lengthen.', fr: 'Deux mouvements de fascia sur le dos, puis squats debout et rééquilibrage du trépied (choisissez BlackBoards ou livres ci-dessous), puis bras, côtes et travail au mur. Coordonnez chaque mouvement avec la respiration et laissez la colonne s’allonger.' },
+        pos: [
+          X(P(lf, 'ankleflex'), 1, 'Ankle flexion and extension, 1 min per side', 'Flexion et extension de la cheville, 1 min par côté', [[0, 30], [1, 60], [2, 60]]),
+          X(P(lf, 'cycle2'), 2, 'Alternating cycling, 1 min', 'Pédalage alterné, 1 min', [[0, 15], [1, 60]]),
+          { id: sq.id, fig: sq.fig, sides: sq.sides, seg: sq.seg, en: ['3 · Lower-body alignment, 8 full squats', sq.en[1]], fr: ['3 · Alignement du bas du corps, 8 squats complets', sq.fr[1]] },
+          t8,
+          X(P(ar, 'fixelbow'), 5, 'Fixed-elbow wrist rotation, 10 reps each side', 'Rotation du poignet coude fixe, 10 répétitions par côté', [['Step off. Stand relaxed, elbows against your sides at 90 degrees, hands slightly lower', 'Descendez. Debout, détendu, coudes contre les flancs à 90 degrés, mains un peu plus basses', 10], ['Fixed elbow: curl in while turning in, open finger by finger while turning out. 10 reps each side', 'Coude fixe : fermez en tournant vers l’intérieur, ouvrez doigt par doigt en tournant vers l’extérieur. 10 répétitions par côté', 90]]),
+          X(P(ro, 'side9090'), 6, '90/90 side-lying breathing, 2 min per side', 'Respiration 90/90 sur le côté, 2 min par côté'),
+          X(P(sa, 'armrot'), 7, 'Wall-back parallel arm reach, rotation focus, 2 min', 'Bras parallèles dos au mur, accent sur la rotation, 2 min', [['Stand up. ' + P(sa, 'earline').seg[0][0].replace('Set up: back', 'Back'), 'Relevez-vous. ' + P(sa, 'earline').seg[0][1].replace('Mise en place : dos', 'Dos'), 30], [1, 45], [2, 45]]),
+          X(P(sa, 'drawbow'), 8, 'Wall-back draw the bow (Baduanjin #2), 2 min', 'Tir à l’arc dos au mur (Baduanjin n° 2), 2 min')
+        ] };
+      BAT_DRILLS.splice(BAT_DRILLS.indexOf(D('combo26')) + 1, 0, c27);
+    })();
   })();
   function batDrill(d) { var n = batDay(d), cur = BAT_DRILLS[0]; BAT_DRILLS.forEach(function (x) { if (!x.extra && x.day <= n && x.day >= cur.day) cur = x; }); return cur; }
   function batById(id) { return BAT_DRILLS.filter(function (x) { return x.id === id; })[0]; }
@@ -1394,7 +1422,7 @@
     var run = UI.bt && UI.bt.left != null, fixed = dr.pos.every(function (p) { return p.seg; });
     var h = '<main class="screen">' + (bt.slot === 'lib' ? backLink('batlib', t('batLibTitle')) : backLink('today', t('tabToday'))) + '<div class="sesshead"><div class="small">' + esc(bt.slot === 'lib' ? t('batLibDay', { n: dr.day }) : t('batDayLab', { n: batDay(td) }) + ' · ' + (bt.slot === 'pm' ? t('batPm') : t('batAm'))) + '</div><h1>' + esc(dr.name[L()]) + '</h1><p class="small">' + esc(dr.why[L()]) + '</p></div>';
     h += (dr.id === 'bodybreath' ? batFig() : '') + '<div class="note small">' + esc(dr.cue[L()]) + '</div>';
-    if (dr.id === 'tripod' && !run) h += '<div class="opts">' + [['boards', t('batPropBoards')], ['books', t('batPropBooks')]].map(function (o) { return opt(o[1], (S.batProp === 'books' ? 'books' : 'boards') === o[0], false, 'batProp', 'data-v="' + o[0] + '"'); }).join('') + '</div>';
+    if ((dr.id === 'tripod' || dr.id === 'combo27') && !run) h += '<div class="opts">' + [['boards', t('batPropBoards')], ['books', t('batPropBooks')]].map(function (o) { return opt(o[1], (S.batProp === 'books' ? 'books' : 'boards') === o[0], false, 'batProp', 'data-v="' + o[0] + '"'); }).join('') + '</div>';
     if (!run) h += fixed ? '<p class="small strong">' + esc(t('batFixed', { m: Math.round(batTotal(dr, bt.mins) / 60) })) + '</p>' : '<div class="opts">' + (dr.mins || [5, 10]).map(function (m) { return opt(m + ' min', bt.mins === m, false, 'batMins', 'data-v="' + m + '"'); }).join('') + '</div>';
     else h += '<div class="tclock" id="batclock">' + Math.floor(bt.left / 60) + ':' + pad(bt.left % 60) + '</div><div class="tnext" id="batseg">' + batSegLine(dr, bt.tl || batTL(dr, bt.mins), bt) + '</div>' + batCnt(dr, bt);
     h += '<button class="opt wide' + (S.voiceOff ? '' : ' on') + '" aria-pressed="' + !S.voiceOff + '" data-a="voiceTog">' + esc(t(S.voiceOff ? 'voiceOff' : 'voiceOn')) + '</button>';
